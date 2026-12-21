@@ -1,0 +1,72 @@
+# Runs on every push: checks that no company data was committed, then type-checks,
+# tests and builds. Publishing to GitHub Pages is OFF unless you switch it on
+# (repository Settings → Secrets and variables → Actions → Variables → PUBLISH_SITE = true).
+name: Check and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check, test and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Make sure no spreadsheet, export or backup was committed
+        run: |
+          if git ls-files | grep -Eiq '\.(xlsx|xlsm|xls|csv|pdf)$|books-backup-|^private/'; then
+            echo "::error::A data file is in the repository. Remove it (git rm --cached <file>) before pushing."
+            git ls-files | grep -Ei '\.(xlsx|xlsm|xls|csv|pdf)$|books-backup-|^private/'
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+
+      - name: Keep the built page (download it from this run's summary)
+        uses: actions/upload-artifact@v7
+        with:
+          name: books-site
+          path: dist/index.html
+          retention-days: 30
+
+  publish:
+    name: Publish to GitHub Pages
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PUBLISH_SITE == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: books-site
+          path: site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
