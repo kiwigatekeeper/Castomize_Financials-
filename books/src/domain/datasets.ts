@@ -1,0 +1,156 @@
+import type { BalanceRole } from './opening-balances';
+
+/**
+ * The two kinds of data the app imports today:
+ * 1. HistoricalSet: annual financial statements (as filed, and restated where needed).
+ * 2. ManagementPack: this year's year-to-date figures, next-quarter projection,
+ *    monthly tracker, KPIs and sales pipeline.
+ * Amounts are decimal text in S$. Income is positive, costs are negative,
+ * exactly like the source spreadsheets.
+ */
+
+// ---------- Historical financial statements ----------
+
+export interface HistPeriod {
+  id: string; // e.g. "fy24a-restated"
+  label: string; // "FY24A"
+  basis: string; // "Restated", "As reported", "Reported", "15M · Reported"
+  months: number | null;
+  endDate: string | null; // YYYY-MM-DD
+}
+
+export type PeriodValues = Record<string, string | null>; // period id -> amount
+
+export interface HistDetailLine {
+  id: string;
+  label: string;
+  category: string;
+  values: PeriodValues;
+  flag?: string;
+}
+
+export interface HistLine {
+  id: string;
+  label: string;
+  values: PeriodValues;
+  flag?: string;
+  role?: BalanceRole; // balance sheet only
+  group?: 'current' | 'non-current'; // balance sheet only
+  section?: 'operating' | 'investing' | 'financing'; // cash flow only
+}
+
+export interface HistFlag {
+  code: string;
+  title: string;
+  what: string;
+  amount: string | null;
+  source: string;
+}
+
+export interface HistoricalSet {
+  kind: 'historical';
+  sourceName: string;
+  importedAt: string;
+  company: string;
+  currency: string;
+  periods: HistPeriod[];
+  detail: HistDetailLine[];
+  filedPbt: PeriodValues;
+  incomeStatementStated: Record<string, PeriodValues>; // slug(label) -> values
+  balanceSheet: { lines: HistLine[]; stated: Record<string, PeriodValues> };
+  cashFlow: { lines: HistLine[]; stated: Record<string, PeriodValues> };
+  flags: HistFlag[];
+  warnings: string[];
+}
+
+// ---------- Management pack (YTD, projection, monthly, pipeline) ----------
+
+export type RevenueType = 'Commercial' | 'Grant' | 'Other';
+
+/**
+ * How a line is projected for next quarter.
+ * - fixed: an amount you type.
+ * - percentOf: base line × rate. For a cost line the result is negative
+ *   (cost = −(base × rate)), e.g. COGS = −(distribution sales × 0.62).
+ */
+export type ProjectionRule =
+  | { mode: 'fixed'; amount: string }
+  | { mode: 'percentOf'; baseLineId: string; rate: string };
+
+export interface PackLine {
+  id: string;
+  label: string;
+  kind: 'revenue' | 'cost';
+  ytd: string;
+  projection: ProjectionRule;
+  revenueType?: RevenueType;
+  costCategory?: string;
+  oneOff: boolean;
+}
+
+export interface PackKpi {
+  id: string;
+  label: string;
+  unit: string;
+  ytdActual: string | null;
+  target: string | null;
+  /** flow = adds up over months (units shipped); stock = a level at a date (units on order). */
+  kind: 'flow' | 'stock';
+  /** Worked out by the app (e.g. signed & ordered pipeline), never typed. */
+  derived?: 'pipeline';
+}
+
+export interface PackMonth {
+  month: string; // YYYY-MM
+  status: 'Open' | 'Closed';
+  values: Record<string, string | null>; // line id -> amount
+  kpis: Record<string, string | null>; // kpi id -> value
+  cash: string | null;
+}
+
+export interface PipelineDeal {
+  id: string;
+  market: string;
+  deal: string;
+  stage: string;
+  units: string | null;
+  value: string | null;
+  timing: string;
+  notes: string;
+}
+
+export interface PackTarget {
+  id: string;
+  label: string;
+  value: string | null;
+}
+
+export interface ManagementPack {
+  kind: 'management';
+  sourceName: string;
+  importedAt: string;
+  company: string;
+  currency: string;
+  fiscalYear: number;
+  ytdMonths: number;
+  monthsInQuarter: number;
+  lines: PackLine[];
+  kpis: PackKpi[];
+  months: PackMonth[];
+  pipeline: { stages: string[]; committedStages: string[]; deals: PipelineDeal[] };
+  cashEndOfYtd: string | null;
+  undrawnFunding: string | null;
+  targets: PackTarget[];
+  /** The workbook's own totals, kept only to check our recalculation against. */
+  stated: {
+    ytdRevenue: string | null;
+    ytdCosts: string | null;
+    ytdResult: string | null;
+    projRevenue: string | null;
+    projCosts: string | null;
+    projResult: string | null;
+  };
+  warnings: string[];
+}
+
+export const DEFAULT_COMMITTED_STAGES = ['Signed agreement', 'Purchase order'];
