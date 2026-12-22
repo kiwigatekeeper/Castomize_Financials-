@@ -48,13 +48,49 @@ function currentRoute(): { path: string; param: string } {
   return ROUTES.some((r) => r.path === path) ? { path, param } : { path: 'home', param: '' };
 }
 
+/**
+ * On phones and small tablets the menu bar does not fit, so it becomes one button
+ * showing the current section; tapping it opens the full list.
+ */
+function phoneMenu(path: string, currentLabel: string): HTMLElement {
+  return h('div', { class: 'nav-menu' },
+    h('button', {
+      class: 'nav-menu-button', 'aria-expanded': 'false', 'aria-controls': 'nav-menu-list', 'aria-label': `Menu, current section: ${currentLabel}`,
+      onclick: (e: Event) => {
+        const button = e.currentTarget as HTMLElement;
+        const open = !button.parentElement!.classList.contains('open');
+        button.parentElement!.classList.toggle('open', open);
+        button.setAttribute('aria-expanded', String(open));
+      },
+    },
+    h('span', { class: 'burger', 'aria-hidden': 'true' }, h('span'), h('span'), h('span')),
+    h('span', { class: 'nav-menu-current' }, currentLabel),
+    h('span', { class: 'chevron', 'aria-hidden': 'true' })),
+    h('ul', { id: 'nav-menu-list', class: 'nav-menu-list' }, MENU.map((r) => h('li', null,
+      h('a', { href: `#/${r.path}`, class: r.path === path ? 'active' : '', 'aria-current': r.path === path ? 'page' : undefined }, r.label)))));
+}
+
+function closePhoneMenu(): void {
+  document.querySelectorAll('.nav-menu.open').forEach((m) => {
+    m.classList.remove('open');
+    m.querySelector('.nav-menu-button')?.setAttribute('aria-expanded', 'false');
+  });
+}
+// Tapping anywhere else, or pressing Escape, closes the phone menu.
+document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.nav-menu')) closePhoneMenu(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !document.querySelector('.nav-menu.open')) return;
+  closePhoneMenu();
+  document.querySelector<HTMLElement>('.nav-menu-button')?.focus();
+});
+
 /** Where the menu highlight was last drawn, so the next one can slide from there. */
 let pill: { x: number; y: number; w: number; h: number } | null = null;
 
 /** Draws the yellow highlight behind the current section and slides it from the previous one. */
 function slidePill(nav: HTMLElement): void {
   const links = nav.querySelector<HTMLElement>('.nav-links');
-  if (!links) return;
+  if (!links || links.offsetParent === null) return; // the bar is hidden on phones
   const indicator = h('span', { class: 'nav-indicator still', 'aria-hidden': 'true' });
   links.prepend(indicator);
   const active = links.querySelector<HTMLElement>('a.active');
@@ -120,6 +156,7 @@ async function render(): Promise<void> {
     h('div', { class: 'topnav-inner' },
       h('div', { class: 'nav-links' }, MENU.map((r) =>
         h('a', { href: `#/${r.path}`, class: r.path === path ? 'active' : '', 'aria-current': r.path === path ? 'page' : undefined }, r.label))),
+      phoneMenu(path, route.label),
       app.dirty ? h('span', { class: 'unsaved', title: 'You have unsaved changes' }, '● Unsaved changes') : null,
       editSwitch),
     app.editing ? h('div', { class: 'edit-band', role: 'status' },

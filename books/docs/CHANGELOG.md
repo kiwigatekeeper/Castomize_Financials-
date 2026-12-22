@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 · phone menu
+
+- On phones and small tablets (980 px wide or less) the menu bar becomes one yellow button showing the current section; tapping it opens the full list. Tapping elsewhere or pressing Escape closes it. Computers keep the full bar.
+
 ## 0.6.0 · calmer look, clearer navigation
 
 - No more emojis: page titles, buttons, notes and the loading screen are plain; the search and add boxes have drawn icons; notes use small "i" and "!" badges; the browser tab icon is a drawn "B".
