@@ -60,7 +60,11 @@ export function toast(message: string, kind: 'ok' | 'error' = 'ok'): void {
   }
   const t = h('div', { class: `toast toast-${kind}`, role: 'status' }, message);
   stack.appendChild(t);
-  setTimeout(() => t.remove(), kind === 'error' ? 7000 : 3500);
+  setTimeout(() => {
+    t.classList.add('leaving');
+    t.addEventListener('animationend', () => t.remove(), { once: true });
+    setTimeout(() => t.remove(), 400);
+  }, kind === 'error' ? 7000 : 3500);
 }
 
 /** Asks the person to type a word before something that cannot be undone. */

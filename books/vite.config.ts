@@ -35,7 +35,8 @@ function privacyGuard(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [viteSingleFile(), privacyGuard()],
-  build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
+  // Fonts and the logo are embedded in the page, so the site is one self-contained file.
+  build: { target: 'es2022', outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 1_000_000 },
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],

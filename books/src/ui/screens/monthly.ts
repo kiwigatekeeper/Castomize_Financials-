@@ -2,7 +2,7 @@ import { Dec, isDecimalText, Money } from '../../domain/money';
 import { fmtPct, fmtQty } from '../../reporting/format';
 import { monthLabel, nextQuarterLabel, tracker } from '../../reporting/management';
 import { app } from '../app';
-import { card, chart, emptyState, moneyCell, note, page, palette, sourceLine } from '../components';
+import { card, chart, emptyState, lineColors, moneyCell, note, page, palette, sourceLine } from '../components';
 import { h, toast } from '../dom';
 import { saveBar } from './outlook';
 
@@ -104,8 +104,8 @@ export function monthlyScreen(rerender: () => void): HTMLElement {
         data: {
           labels,
           datasets: [
-            { label: 'Actual (closed months)', data: actualCum, borderColor: palette()[0], backgroundColor: palette()[0], spanGaps: false },
-            { label: 'Projection, spread evenly', data: projCum, borderColor: palette()[2], backgroundColor: palette()[2], borderDash: [6, 4] },
+            { label: 'Actual (closed months)', data: actualCum, borderColor: lineColors()[0], backgroundColor: palette()[0], spanGaps: false },
+            { label: 'Projection, spread evenly', data: projCum, borderColor: lineColors()[1], backgroundColor: palette()[1], borderDash: [6, 4] },
           ],
         },
       })),

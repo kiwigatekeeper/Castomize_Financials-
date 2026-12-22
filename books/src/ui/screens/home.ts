@@ -5,8 +5,8 @@ import { incomeStatement, mainPeriods } from '../../reporting/historical';
 import {
   latestKpi, nextQuarterLabel, outlook, pipelineSummary, runway, summarise, tracker, ytdAmounts, ytdLabel,
 } from '../../reporting/management';
-import { app, companyName } from '../app';
-import { card, chart, checkBadge, emptyState, kpi, note, page, palette, sourceLine, toNumber } from '../components';
+import { app } from '../app';
+import { card, chart, checkBadge, emptyState, group, kpi, note, page, palette, sourceLine, toNumber } from '../components';
 import { h } from '../dom';
 
 export function homeScreen(): HTMLElement {
@@ -31,7 +31,7 @@ export function homeScreen(): HTMLElement {
     const tr = tracker(pack);
     const out = outlook(pack);
     const pipe = pipelineSummary(pack);
-    blocks.push(card('Financial progress',
+    blocks.push(group('💰 Financial progress',
       h('div', { class: 'kpis' },
         kpi(`Commercial revenue (${ytdLabel(pack)})`, fmtK(ytd.commercialRevenue), `${fmtPct(ytd.commercialShare, 0)} of total revenue`),
         kpi(`Gross margin (${ytdLabel(pack)})`, fmtPct(ytd.grossMargin), 'Commercial revenue less direct costs'),
@@ -39,7 +39,7 @@ export function homeScreen(): HTMLElement {
         kpi('Cash runway', fmtMonths(rw.months), rw.cash ? `${fmtK(rw.cash)} ÷ ${fmtK(rw.burnPerMonth)} average monthly loss` : rw.cashSource, rw.months && rw.months.lessThan(6) ? 'bad' : undefined)),
       note(`Runway: ${rw.cashSource}. ${rw.basisNote}`)));
 
-    blocks.push(card('Operational progress',
+    blocks.push(group('🚀 Operational progress',
       h('div', { class: 'kpis' },
         ...pack.kpis.filter((k) => !k.derived).map((k) => {
           const v = latestKpi(pack, k.id);
@@ -79,7 +79,7 @@ export function homeScreen(): HTMLElement {
     blocks.push(note('Load the YTD / projections workbook to see this year’s snapshot.', 'warn'));
   }
 
-  return page(`${companyName()} · Investor snapshot`,
+  return page('Investor snapshot',
     h('span', null, checkBadge(checks), ' ', h('button', { class: 'button small', onclick: () => window.print() }, 'Print / save as PDF')),
     ...blocks);
 }

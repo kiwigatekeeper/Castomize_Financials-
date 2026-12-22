@@ -1,0 +1,17 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# ---- Your company's data never goes to GitHub ----
+private/
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.pdf
+books-backup-*.json
+
+# Editors and OS
+.DS_Store
+.vscode/
+*.log

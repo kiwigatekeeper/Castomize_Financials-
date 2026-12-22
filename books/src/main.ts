@@ -1,7 +1,9 @@
 import './ui/styles.css';
+import logoUrl from './ui/assets/logo.png';
 import { app, boot, companyName } from './ui/app';
 import { destroyCharts } from './ui/components';
 import { clear, h } from './ui/dom';
+import { loadFonts } from './ui/fonts';
 import { dataScreen } from './ui/screens/data';
 import { healthScreen } from './ui/screens/health';
 import { homeScreen } from './ui/screens/home';
@@ -12,17 +14,19 @@ import { pipelineScreen } from './ui/screens/pipeline';
 import { statementsScreen } from './ui/screens/statements';
 import { ytdScreen } from './ui/screens/ytd';
 
-const ROUTES: { path: string; label: string; screen: (rerender: () => void) => HTMLElement | Promise<HTMLElement> }[] = [
-  { path: 'home', label: 'Snapshot', screen: () => homeScreen() },
-  { path: 'statements', label: 'Statements', screen: statementsScreen },
-  { path: 'ytd', label: 'Year to date', screen: () => ytdScreen() },
-  { path: 'outlook', label: 'Outlook', screen: outlookScreen },
-  { path: 'monthly', label: 'Monthly', screen: monthlyScreen },
-  { path: 'pipeline', label: 'Pipeline', screen: pipelineScreen },
-  { path: 'ledger', label: 'Ledger', screen: ledgerScreen },
-  { path: 'health', label: 'Health', screen: () => healthScreen() },
-  { path: 'data', label: 'Data', screen: dataScreen },
+const ROUTES: { path: string; label: string; emoji: string; screen: (rerender: () => void) => HTMLElement | Promise<HTMLElement> }[] = [
+  { path: 'home', label: 'Snapshot', emoji: '📊', screen: () => homeScreen() },
+  { path: 'statements', label: 'Statements', emoji: '📚', screen: statementsScreen },
+  { path: 'ytd', label: 'Year to date', emoji: '📅', screen: () => ytdScreen() },
+  { path: 'outlook', label: 'Outlook', emoji: '🔭', screen: outlookScreen },
+  { path: 'monthly', label: 'Monthly', emoji: '🗓️', screen: monthlyScreen },
+  { path: 'pipeline', label: 'Pipeline', emoji: '🤝', screen: pipelineScreen },
+  { path: 'ledger', label: 'Ledger', emoji: '📒', screen: ledgerScreen },
+  { path: 'health', label: 'Health', emoji: '🩺', screen: () => healthScreen() },
+  { path: 'data', label: 'Data', emoji: '💾', screen: dataScreen },
 ];
+
+const HAS_EMOJI = /\p{Extended_Pictographic}/u;
 
 const root = document.getElementById('app')!;
 
@@ -43,15 +47,30 @@ async function render(): Promise<void> {
     console.error(e);
     content = h('section', { class: 'page' }, h('h1', null, 'Something went wrong'), h('p', { class: 'pre' }, (e as Error).message));
   }
-  const nav = h('nav', { class: 'topnav', 'aria-label': 'Main' },
-    h('a', { class: 'brand', href: '#/home' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'B'), h('span', null, 'Books'), h('span', { class: 'brand-org' }, companyName())),
-    h('div', { class: 'nav-links' }, ROUTES.map((r) =>
-      h('a', { href: `#/${r.path}`, class: r.path === path ? 'active' : '', 'aria-current': r.path === path ? 'page' : undefined }, r.label))),
-    app.dirty ? h('span', { class: 'unsaved', title: 'You have unsaved changes' }, '● unsaved') : null,
+  // Each page title gets its section's emoji, unless it already has one.
+  const title = content.querySelector('.page-header h1');
+  if (title && !HAS_EMOJI.test(title.textContent ?? '')) title.prepend(h('span', { class: 'h1-emoji', 'aria-hidden': 'true' }, route.emoji));
+
+  const loaded = Boolean(app.state.historical || app.state.pack);
+  const masthead = h('header', { class: 'masthead' },
+    h('a', { class: 'logo-sticker', href: '#/home', title: 'Back to the snapshot' }, h('img', { src: logoUrl, alt: 'Castomize', width: 207, height: 30 })),
+    h('div', { class: 'masthead-title' },
+      h('span', { class: 'app-name' }, 'Books'),
+      h('span', { class: 'org-name' }, loaded ? companyName() : 'No spreadsheets loaded yet')),
     h('span', { class: 'local-badge', title: 'Your data is stored only in this browser and never sent anywhere.' }, '🔒 Only on this computer'));
+  const nav = h('nav', { class: 'topnav', 'aria-label': 'Main' },
+    h('div', { class: 'topnav-inner' },
+      h('div', { class: 'nav-links' }, ROUTES.map((r) =>
+        h('a', { href: `#/${r.path}`, class: r.path === path ? 'active' : '', 'aria-current': r.path === path ? 'page' : undefined }, r.label))),
+      app.dirty ? h('span', { class: 'unsaved', title: 'You have unsaved changes' }, '● Unsaved changes') : null));
+
+  // A short glide only when you arrive on another section, not when the same page refreshes after an edit.
+  const arriving = path !== root.dataset.lastPath;
+  const main = h('main', { class: arriving ? 'page-enter' : '' }, content);
   clear(root);
-  root.append(nav, h('main', null, content), h('footer', { class: 'footer' }, 'Books keeps your figures in this browser only. Download a backup in Data.'));
-  if (path === (root.dataset.lastPath ?? path)) window.scrollTo(0, scrollY);
+  root.append(masthead, nav, main, h('footer', { class: 'footer' }, 'Books keeps your figures in this browser only. Download a backup in Data.'));
+  nav.querySelector('a.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (!arriving) window.scrollTo(0, scrollY);
   root.dataset.lastPath = path;
 }
 
@@ -60,7 +79,7 @@ window.addEventListener('beforeunload', (e) => {
   if (app.dirty) { e.preventDefault(); e.returnValue = ''; }
 });
 
-boot()
+Promise.all([boot(), loadFonts()])
   .then(render)
   .catch((e) => {
     root.textContent = `Could not open the local database: ${(e as Error).message}. Private browsing windows sometimes block it.`;
