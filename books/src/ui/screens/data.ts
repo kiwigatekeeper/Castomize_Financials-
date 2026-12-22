@@ -1,47 +1,23 @@
-import { importFinancialStatements, looksLikeFinancialStatements } from '../../import/financial-statements';
-import { importManagementPack, looksLikeManagementPack } from '../../import/management-pack';
-import { readXlsx } from '../../import/xlsx';
 import { setNegativeStyle } from '../../reporting/format';
 import { addLog, exportBackup, isBackup, loadLog, restoreBackup, wipeEverything } from '../../store/db';
 import { app, boot, persist } from '../app';
 import { card, page } from '../components';
 import { confirmTyped, download, h, toast } from '../dom';
+import { takeFiles } from '../importing';
 
+/** The two workbooks are imported straight away; any other file goes to "Import a file" to be checked. */
 async function importFiles(files: FileList | File[], rerender: () => void): Promise<void> {
-  for (const file of Array.from(files)) {
-    try {
-      const wb = readXlsx(new Uint8Array(await file.arrayBuffer()));
-      if (looksLikeFinancialStatements(wb)) {
-        app.state.historical = importFinancialStatements(wb, file.name);
-        await persist({ kind: 'import', summary: `Imported financial statements from ${file.name}` });
-        toast(`Financial statements imported from ${file.name}`);
-      } else if (looksLikeManagementPack(wb)) {
-        if (app.state.pack) {
-          // Keep the edited version in History before it is replaced.
-          await addLog({ kind: 'edit', summary: 'Assumptions before re-import (kept so you can restore them)', packSnapshot: app.state.pack });
-        }
-        const pack = importManagementPack(wb, file.name);
-        app.state.pack = pack;
-        app.state.packImported = structuredClone(pack);
-        await persist({ kind: 'import', summary: `Imported YTD, projections, monthly tracker and pipeline from ${file.name}` });
-        toast(`Management pack imported from ${file.name}`);
-      } else {
-        toast(`${file.name}: this workbook's layout is not one the app knows yet. See docs/IMPORTING.md.`, 'error');
-      }
-    } catch (e) {
-      toast(`${file.name}: ${(e as Error).message}`, 'error');
-    }
-  }
-  rerender();
+  if (await takeFiles(files)) location.hash = '#/imports';
+  else rerender();
 }
 
 export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
   const input = h('input', {
-    type: 'file', accept: '.xlsx', multiple: true, class: 'visually-hidden', id: 'file-input',
+    type: 'file', accept: '.xlsx,.xlsm,.csv,.txt,.tsv', multiple: true, class: 'visually-hidden', id: 'file-input',
     onchange: (e: Event) => { const t = e.target as HTMLInputElement; if (t.files) void importFiles(t.files, rerender); },
   });
   const drop = h('label', { class: 'drop', for: 'file-input' },
-    h('strong', null, 'Drop your .xlsx files here, or click to choose'),
+    h('strong', null, 'Drop your files here, or click to choose'),
     h('span', null, 'Financial statements and the YTD / projections workbook. They are read inside this browser and never uploaded.'),
     input);
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });

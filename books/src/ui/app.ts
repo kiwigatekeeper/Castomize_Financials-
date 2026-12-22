@@ -1,5 +1,6 @@
 import type { Journal } from '../domain/journal';
 import { setNegativeStyle } from '../reporting/format';
+import { buildMetrics, type Metric } from '../reporting/metrics';
 import { addLog, loadJournals, loadState, saveState, type LogEntry, type SavedState } from '../store/db';
 
 /** The app's in-memory copy of what is stored in this browser. */
@@ -30,4 +31,14 @@ export async function reloadJournals(): Promise<void> {
 
 export function companyName(): string {
   return app.state.historical?.company ?? app.state.pack?.company ?? 'Your company';
+}
+
+/** Every figure the app knows: statements, this year's figures and imported files. */
+export function allMetrics(): Metric[] {
+  return buildMetrics(app.state.historical, app.state.pack, app.state.datasets);
+}
+
+/** True once anything has been loaded: the two workbooks or any imported file. */
+export function hasData(): boolean {
+  return Boolean(app.state.historical || app.state.pack || app.state.datasets.length);
 }

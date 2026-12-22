@@ -1,15 +1,17 @@
 import { Dec, Money } from '../../domain/money';
-import { fmtK, fmtMoney, fmtMonths, fmtPct, fmtQty } from '../../reporting/format';
-import { buildMetrics, latestPoint, type Basis, type Metric, type MetricPoint, type Unit } from '../../reporting/metrics';
-import { app } from '../app';
+import { fmtK, fmtMoney, fmtMonths, fmtPct, fmtQty, inCurrency } from '../../reporting/format';
+import { latestPoint, type Basis, type Metric, type MetricPoint, type Unit } from '../../reporting/metrics';
+import { allMetrics } from '../app';
 import { card, chart, emptyState, kpi, note, page, table } from '../components';
 import { h } from '../dom';
 
-/** A figure written the way its unit needs: S$, %, a count or months. */
-export function fmtMetric(unit: Unit, v: Dec | null, short = false): string {
+/** A figure written the way its unit needs: an amount in its currency, %, a count or months. */
+export function fmtMetric(of: Unit | { unit: Unit; currency?: string }, v: Dec | null, short = false): string {
   if (v === null) return '–';
+  const unit = typeof of === 'string' ? of : of.unit;
+  const currency = typeof of === 'string' ? undefined : of.currency;
   switch (unit) {
-    case 'money': return short && v.abs().greaterThanOrEqualTo(1000) ? fmtK(Money.of(v)) : fmtMoney(Money.of(v), { decimals: 0 });
+    case 'money': return inCurrency(short && v.abs().greaterThanOrEqualTo(1000) ? fmtK(Money.of(v)) : fmtMoney(Money.of(v), { decimals: 0 }), currency);
     case 'percent': return fmtPct(v);
     case 'count': return fmtQty(v);
     case 'months': return fmtMonths(v);
@@ -34,7 +36,7 @@ const modes = new Map<string, 'month' | 'total'>();
 function tiles(m: Metric): HTMLElement {
   const out: HTMLElement[] = [];
   const latest = latestPoint(m);
-  if (latest) out.push(kpi(`Latest: ${latest.period}`, fmtMetric(m.unit, latest.value, true), `${latest.basis}${latest.months && latest.months > 1 ? `, ${latest.months} months` : ''}`));
+  if (latest) out.push(kpi(`Latest: ${latest.period}`, fmtMetric(m, latest.value, true), `${latest.basis}${latest.months && latest.months > 1 ? `, ${latest.months} months` : ''}`));
 
   const history = m.points.filter((p) => p.basis === 'Filed accounts' || p.basis === 'Actual');
   if (m.flow) {
@@ -45,20 +47,20 @@ function tiles(m: Metric): HTMLElement {
     if (last) {
       const lastPm = perMonth(last)!;
       const prevPm = prev ? perMonth(prev) : null;
-      out.push(kpi(`Per month, ${last.period}`, fmtMetric(m.unit, lastPm, true),
-        prev && prevPm ? `${signed(change(prevPm, lastPm))} vs ${fmtMetric(m.unit, prevPm, true)} a month in ${prev.period}`.trim() : `Average over ${last.months} months`));
+      out.push(kpi(`Per month, ${last.period}`, fmtMetric(m, lastPm, true),
+        prev && prevPm ? `${signed(change(prevPm, lastPm))} vs ${fmtMetric(m, prevPm, true)} a month in ${prev.period}`.trim() : `Average over ${last.months} months`));
     }
   } else if (history.length >= 2) {
     const [prev, last] = history.slice(-2) as [MetricPoint, MetricPoint];
-    out.push(kpi(`Change since ${prev.period.replace(/^End of /, '')}`, m.unit === 'percent' ? `${signed(last.value.minus(prev.value)).replace('%', '')} pts` : fmtMetric(m.unit, last.value.minus(prev.value), true),
-      m.unit === 'percent' ? `${fmtPct(prev.value)} → ${fmtPct(last.value)}` : `${signed(change(prev.value, last.value))} ${fmtMetric(m.unit, prev.value, true)} → ${fmtMetric(m.unit, last.value, true)}`.trim()));
+    out.push(kpi(`Change since ${prev.period.replace(/^End of /, '')}`, m.unit === 'percent' ? `${signed(last.value.minus(prev.value)).replace('%', '')} pts` : fmtMetric(m, last.value.minus(prev.value), true),
+      m.unit === 'percent' ? `${fmtPct(prev.value)} → ${fmtPct(last.value)}` : `${signed(change(prev.value, last.value))} ${fmtMetric(m, prev.value, true)} → ${fmtMetric(m, last.value, true)}`.trim()));
   }
   const proj = m.points.find((p) => p.basis === 'Projection');
-  if (proj) out.push(kpi(`Projection: ${proj.period}`, fmtMetric(m.unit, proj.value, true), m.flow && proj.months ? `${fmtMetric(m.unit, perMonth(proj), true)} a month` : 'from the Outlook assumptions'));
+  if (proj) out.push(kpi(`Projection: ${proj.period}`, fmtMetric(m, proj.value, true), m.flow && proj.months ? `${fmtMetric(m, perMonth(proj), true)} a month` : 'from the Outlook assumptions'));
   const target = m.points.find((p) => p.basis === 'Target');
   if (target) {
     const share = latest && !target.value.isZero() ? latest.value.dividedBy(target.value) : null;
-    out.push(kpi(target.period, fmtMetric(m.unit, target.value, true), share ? `${fmtPct(share, 0)} reached so far` : 'target'));
+    out.push(kpi(target.period, fmtMetric(m, target.value, true), share ? `${fmtPct(share, 0)} reached so far` : 'target'));
   }
   return h('div', { class: 'kpis' }, out);
 }
@@ -89,7 +91,7 @@ function overTime(m: Metric, rerender: () => void): HTMLElement | null {
 }
 
 export function metricScreen(rerender: () => void, param = ''): HTMLElement {
-  const metrics = buildMetrics(app.state.historical, app.state.pack);
+  const metrics = allMetrics();
   const m = metrics.find((x) => x.id === param);
   if (!m) {
     return page('Figure not found', null, emptyState(
@@ -113,8 +115,8 @@ export function metricScreen(rerender: () => void, param = ''): HTMLElement {
         { label: 'Period', value: (p) => p.period },
         { label: 'Basis', value: (p) => h('span', { class: 'basis' }, h('span', { class: 'swatch', style: `background: var(${BASIS_COLOUR[p.basis]})` }), p.basis) },
         ...(m.flow ? [{ label: 'Months', numeric: true, value: (p: MetricPoint) => (p.months ? String(p.months) : '–') }] : []),
-        { label: 'Value', numeric: true, value: (p) => h('span', { class: p.value.isNegative() ? 'neg' : '' }, fmtMetric(m.unit, p.value)) },
-        ...(m.flow ? [{ label: 'Per month', numeric: true, value: (p: MetricPoint) => { const v = perMonth(p); return h('span', { class: v?.isNegative() ? 'neg' : '' }, fmtMetric(m.unit, v)); } }] : []),
+        { label: 'Value', numeric: true, value: (p) => h('span', { class: p.value.isNegative() ? 'neg' : '' }, fmtMetric(m, p.value)) },
+        ...(m.flow ? [{ label: 'Per month', numeric: true, value: (p: MetricPoint) => { const v = perMonth(p); return h('span', { class: v?.isNegative() ? 'neg' : '' }, fmtMetric(m, v)); } }] : []),
         { label: 'Page', value: (p) => h('a', { href: p.href }, p.page) },
       ], m.points)));
 }

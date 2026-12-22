@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 · import any Excel or CSV file
+
+- **Books → Import a file**: drop any Excel (.xlsx) or CSV file. The app guesses the layout (a list of dated amounts such as a bank statement, or a table of figures by period such as another P&L), shows exactly what it will read, and keeps it only once you confirm. Every guess can be changed column by column.
+- **Remembered layouts**: the next file with the same headings is read the same way; a new statement from the same account is added to the same file, and overlapping lines are skipped.
+- Dates and amounts written in many ways (day-first or month-first dates, brackets, DR/CR, decimal commas, currency symbols); CSV with commas, semicolons or tabs; the file's currency is guessed and kept (no conversion).
+- Each imported file has its own page (money in and out by month, balance, categories, every line with a filter) and becomes searchable figures that work in My statements and the PDF report.
+- Fix: charts on a page reached through a page transition now always draw.
+
 ## 0.7.0 · grouped menu, smoother moves
 
 - The menu has 5 items instead of 10, so it fits on laptop screens: Snapshot · Statements (Financial statements, My statements) · This year (Year to date, Outlook, Monthly tracker) · Pipeline · Books (Ledger, Health check, Data & settings). Groups open on hover or click, with a one-line description of each page; arrows, Enter and Escape work too.

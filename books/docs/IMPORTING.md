@@ -1,6 +1,6 @@
 # Importing workbooks
 
-Drop `.xlsx` files on **Data**. The app recognises two layouts by their sheet names.
+Drop files on **Books → Import a file** (or on **Data & settings**). The two Castomize workbooks below are recognised by their sheet names and imported straight away. Any other Excel (.xlsx) or CSV file goes through the check described at the end.
 
 ## 1. Financial statements
 
@@ -34,3 +34,18 @@ Recognised when there is an `Inputs` sheet, a sheet whose name ends with "YTD" (
 - **Renamed labels** may stop a row being found. This shows as an import note on Data and on Health.
 - To support a new layout, add an importer in `src/import/`. Add a test with an invented workbook too: see `tests/fixtures/` for how to build one in code.
 - To check against your real files, put them in `private/` (ignored by Git) and run `npm test`.
+
+
+## 3. Any other Excel or CSV file
+
+Bank and card statements, another company's P&L, budgets, lists of invoices or expenses.
+
+1. **The app guesses.** It picks the sheet with the most data, finds the heading row (lines above the table, such as the account name, are stepped over), then decides what the file is:
+   - **a list of dated amounts** when one column is mostly dates and another mostly amounts. Each column gets a role: date, description, amount (+ in / − out), money in, money out, balance, category, or a DR/CR marker. The guess uses the headings ("Debit Amount", "Withdrawals", "Running Balance", "Narration"…) and the contents.
+   - **a table of figures by period** otherwise: one column of line names, one column per period (2025, FY24, Q3 2026, Oct 2026, Excel dates).
+2. **You check.** Every guess can be changed (sheet, heading row, kind of file, role of each column, day-first dates, currency). The preview shows exactly what will be kept, with totals and the number of rows left out.
+3. **It remembers.** With "Remember this layout" ticked, the next file with the same headings is read the same way, and a statement from the same account is added to the same imported file. Lines already there (same date, amount and description) are skipped, so overlapping statements never count twice.
+
+What is understood: dates like 2026-10-01, 01/10/2026 (day first unless a date proves otherwise), 1 Oct 2026, 01-Oct-26, Oct 1, 2026 and Excel dates; amounts like 1,234.56, (1,234.56), −1234.56, 1.234,56, S$ 1,234.56, 1,234.56 DR; CSV separated by commas, semicolons or tabs. Not read: PDFs, photos and the old .xls format (save as .xlsx or CSV).
+
+Imported files stay in the browser like everything else. Each one becomes figures of its own (money in, money out, net cash flow, balance and categories by month, or each line of a table), which the search bar, My statements and the PDF report all use. Amounts keep the file's currency; nothing is converted.

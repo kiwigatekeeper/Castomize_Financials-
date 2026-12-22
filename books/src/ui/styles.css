@@ -412,6 +412,7 @@ input[type=checkbox] { width: 1.15rem; height: 1.15rem; padding: 0; accent-color
 .actions { display: flex; gap: .7rem; flex-wrap: wrap; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem 1.25rem; }
 .form-grid label, label.stack { display: flex; flex-direction: column; gap: .35rem; font-weight: 600; }
+div.stack { display: flex; flex-direction: column; gap: .35rem; }
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .tabs { display: flex; gap: .55rem; flex-wrap: wrap; }
 .tab {
@@ -520,6 +521,25 @@ a.pill:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow-s); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* ---------- Import a file ---------- */
+.small-print { font-size: .88rem; margin: .8rem 0 0; }
+.wizard-controls { margin: 1rem 0 1.2rem; align-items: end; }
+.wizard-controls select { max-width: 100%; }
+.raw-table { font-size: .86rem; }
+.raw-table td { white-space: nowrap; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; color: #333; }
+.raw-table thead tr:last-child th { background: #3a3a3a; font-size: .82rem; }
+.role-row th { background: var(--soft); padding: .45rem .5rem; border-bottom: 2px solid var(--ink); }
+.role-row select { width: 100%; min-width: 8.5rem; font-family: var(--head); font-weight: 500; font-size: .92rem; }
+.role-row select.role-on { background: var(--yellow); }
+.role-row select.role-off { color: var(--muted); }
+.file-list { list-style: none; margin: 0; padding: 0; }
+.file-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: .75rem 0; border-bottom: 2px solid var(--line); }
+.file-list li:last-child { border-bottom: 0; }
+.file-main { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.file-name { font-family: var(--head); font-weight: 700; font-size: 1.15rem; color: var(--ink); }
+.file-kind { align-self: flex-start; font-size: .75rem; font-weight: 600; padding: .05rem .55rem; border: 2px solid var(--ink); border-radius: 999px; background: var(--blue); }
+.filter-input { flex: 1; min-width: min(100%, 18rem); border-radius: 999px; padding: .45rem .9rem; }
 
 /* ---------- My statements ---------- */
 .lead { font-size: 1.08rem; max-width: 70ch; margin: 0 0 1.4rem; }

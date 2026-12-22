@@ -1,5 +1,5 @@
-import { buildMetrics, headlinePoint, searchMetrics, type Metric } from '../reporting/metrics';
-import { app } from './app';
+import { headlinePoint, searchMetrics, type Metric } from '../reporting/metrics';
+import { allMetrics, hasData as anyData } from './app';
 import { clear, h } from './dom';
 import { fmtMetric } from './screens/metric';
 
@@ -13,10 +13,10 @@ const SUGGESTED = ['revenue', 'profit', 'cash', 'burn', 'runway', 'gross-margin'
  */
 export function searchBox(): HTMLElement {
   let index: Metric[] | null = null;
-  const all = () => (index ??= buildMetrics(app.state.historical, app.state.pack));
+  const all = () => (index ??= allMetrics());
   let results: Metric[] = [];
   let active = -1;
-  const hasData = () => Boolean(app.state.historical || app.state.pack);
+  const hasData = anyData;
 
   const input = h('input', {
     type: 'search', class: 'search-input', autocomplete: 'off', spellcheck: 'false',
@@ -53,7 +53,7 @@ export function searchBox(): HTMLElement {
         },
         h('span', { class: 'sr-text' }, h('span', { class: 'sr-name' }, m.name), h('span', { class: 'sr-group' }, m.group)),
         p ? h('span', { class: 'sr-figure' },
-          h('span', { class: `sr-value ${p.value.isNegative() ? 'neg' : ''}` }, fmtMetric(m.unit, p.value, true)),
+          h('span', { class: `sr-value ${p.value.isNegative() ? 'neg' : ''}` }, fmtMetric(m, p.value, true)),
           h('span', { class: 'sr-period' }, p.period)) : null));
       });
     }
@@ -88,7 +88,7 @@ export function searchBox(): HTMLElement {
     list);
 }
 
-const placeholder = () => (app.state.historical || app.state.pack ? 'Search a figure: revenue, cash, burn…' : 'Load spreadsheets to search figures');
+const placeholder = () => (anyData() ? 'Search a figure: revenue, cash, burn…' : 'Load spreadsheets to search figures');
 
 /** Keeps the search bar's hint in step with whether spreadsheets are loaded. */
 export function syncSearch(): void {

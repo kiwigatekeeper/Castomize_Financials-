@@ -1,7 +1,7 @@
 import { openDB, type IDBPDatabase } from 'idb';
 import type { Account } from '../domain/accounts';
 import { STARTER_CHART } from '../domain/accounts';
-import type { HistoricalSet, ManagementPack } from '../domain/datasets';
+import type { Dataset, HistoricalSet, ManagementPack, SavedLayout } from '../domain/datasets';
 import { GENESIS_HASH, seal, type Journal, type JournalDraft } from '../domain/journal';
 import type { NegativeStyle } from '../reporting/format';
 
@@ -37,6 +37,10 @@ export interface SavedState {
   chart: Account[];
   openingMapping: Record<string, string>; // balance-sheet line id -> account code
   customViews: CustomView[];
+  /** Files brought in through "Import a file". */
+  datasets: Dataset[];
+  /** Layouts confirmed once and recognised next time. */
+  layouts: SavedLayout[];
 }
 
 export interface LogEntry {
@@ -59,6 +63,8 @@ export const emptyState = (): SavedState => ({
   chart: STARTER_CHART,
   openingMapping: {},
   customViews: [],
+  datasets: [],
+  layouts: [],
 });
 
 const DB_NAME = 'books';

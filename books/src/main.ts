@@ -13,6 +13,7 @@ import { pipelineScreen } from './ui/screens/pipeline';
 import { reportScreen } from './ui/screens/report';
 import { metricScreen } from './ui/screens/metric';
 import { customScreen } from './ui/screens/custom';
+import { importsScreen } from './ui/screens/imports';
 import { MENU_ORDER, mountShell } from './ui/shell';
 import { statementsScreen } from './ui/screens/statements';
 import { ytdScreen } from './ui/screens/ytd';
@@ -27,13 +28,14 @@ const ROUTES: { path: string; label: string; screen: (rerender: () => void, para
   { path: 'pipeline', label: 'Pipeline', screen: pipelineScreen },
   { path: 'ledger', label: 'Ledger', screen: ledgerScreen },
   { path: 'health', label: 'Health', screen: () => healthScreen() },
+  { path: 'imports', label: 'Import a file', screen: importsScreen },
   { path: 'data', label: 'Data', screen: dataScreen },
   { path: 'report', label: 'Export PDF', screen: reportScreen },
   { path: 'metric', label: 'Figure', screen: metricScreen },
 ];
 
 /** Pages that are never locked by the Edit switch: they hold settings, not figures. */
-const ALWAYS_OPEN = new Set(['data', 'report', 'metric', 'custom']);
+const ALWAYS_OPEN = new Set(['data', 'report', 'metric', 'custom', 'imports']);
 
 const root = document.getElementById('app')!;
 

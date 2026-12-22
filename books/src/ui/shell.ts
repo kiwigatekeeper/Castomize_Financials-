@@ -31,6 +31,7 @@ export const NAV: NavEntry[] = [
   { path: 'pipeline', label: 'Pipeline' },
   {
     label: 'Books', items: [
+      { path: 'imports', label: 'Import a file', hint: 'Any Excel or CSV: bank statements, P&Ls, lists' },
       { path: 'ledger', label: 'Ledger', hint: 'Journals and trial balance' },
       { path: 'health', label: 'Health check', hint: 'Every total checked again' },
       { path: 'data', label: 'Data & settings', hint: 'Import, backups, settings' },

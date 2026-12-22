@@ -70,3 +70,12 @@ export function fmtQty(q: Dec | string | null | undefined, decimals = 0): string
 export function fmtMonths(d: Dec | null): string {
   return d ? `${d.toDecimalPlaces(1).toFixed(1)} months` : 'n.m.';
 }
+
+/** Symbols for the currencies an imported file can be in. The books themselves are in SGD. */
+export const CURRENCIES: Record<string, string> = { SGD: 'S$', EUR: '€', USD: 'US$', GBP: '£', AUD: 'A$', MYR: 'RM ' };
+
+/** A formatted S$ amount shown in another currency's symbol (no conversion: the figure is already in that currency). */
+export function inCurrency(text: string, currency: string | undefined): string {
+  if (!currency || currency === 'SGD') return text;
+  return text.replace('S$', CURRENCIES[currency] ?? `${currency} `);
+}

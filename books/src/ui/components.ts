@@ -147,8 +147,10 @@ export function chart(config: ChartConfiguration, height = 260): HTMLElement {
   const box = h('div', { class: 'chart-box', style: `height:${height}px` }, canvas);
   if (config.type !== 'doughnut' && config.data.labels) config.data.labels = config.data.labels.map((l) => wrapLabel(l));
   const still = !animateCharts;
+  let waited = 0;
   const draw = () => {
-    if (!canvas.isConnected) return;
+    // The page may still be on its way in (page transition): wait for it, for up to about two seconds.
+    if (!canvas.isConnected) { if (++waited < 120) requestAnimationFrame(draw); return; }
     styleCharts();
     // Report charts keep the size of their preview, which is the size of the printed page,
     // so printing never squeezes or crops them.

@@ -2,9 +2,8 @@ import logoUrl from '../assets/logo.png';
 import { Money } from '../../domain/money';
 import { fmtMoney } from '../../reporting/format';
 import { mainPeriods } from '../../reporting/historical';
-import { buildMetrics } from '../../reporting/metrics';
 import { nextQuarterLabel, ytdLabel } from '../../reporting/management';
-import { app, companyName } from '../app';
+import { allMetrics, app, companyName, hasData } from '../app';
 import { emptyState, flattenControls, note, page, resizeCharts, withStillCharts } from '../components';
 import { h, type Child } from '../dom';
 import { customStatementBody } from './custom';
@@ -72,13 +71,13 @@ function saveOptions(o: Options): void {
 
 const available = (s: Section): boolean => {
   if (s.id === 'custom') return app.state.customViews.some((v) => v.metricIds.length > 0);
-  return s.needs === 'any' ? Boolean(app.state.historical || app.state.pack) : Boolean(app.state[s.needs]);
+  return s.needs === 'any' ? hasData() : Boolean(app.state[s.needs]);
 };
 
 /** Most sections are one sheet; "My statements" is one sheet per statement. */
 function buildSheets(s: Section): HTMLElement[] {
   if (s.id !== 'custom') return [buildSheet(s)];
-  const all = buildMetrics(app.state.historical, app.state.pack);
+  const all = allMetrics();
   return app.state.customViews.filter((v) => v.metricIds.length).map((v) =>
     sheet({ ...s, label: v.name, wide: v.showMonths }, ...customStatementBody(v, all)));
 }
@@ -175,7 +174,7 @@ function download(): void {
 }
 
 export function reportScreen(rerender: () => void): HTMLElement {
-  if (!app.state.historical && !app.state.pack) {
+  if (!hasData()) {
     return page('Export PDF', null, emptyState('Nothing to export yet', 'Load your spreadsheets first, then come back here to make the investor report.', { label: 'Load spreadsheets', href: '#/data' }));
   }
   const o = loadOptions();

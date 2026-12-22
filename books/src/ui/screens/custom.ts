@@ -1,9 +1,7 @@
 import { Dec } from '../../domain/money';
-import { mainPeriods } from '../../reporting/historical';
-import { monthLabel, nextQuarterLabel, ytdLabel } from '../../reporting/management';
-import { buildMetrics, searchMetrics, type Basis, type Metric, type MetricPoint } from '../../reporting/metrics';
+import { periodSortKey, searchMetrics, type Basis, type Metric, type MetricPoint } from '../../reporting/metrics';
 import { saveCustomViews, type CustomView } from '../../store/db';
-import { app } from '../app';
+import { allMetrics, app, hasData } from '../app';
 import { card, chart, emptyState, note, page } from '../components';
 import { clear, h, toast } from '../dom';
 import { BASIS_COLOUR, fmtMetric } from './metric';
@@ -38,20 +36,6 @@ interface Column { key: string; rank: number; basis: Basis; months: number | nul
 
 const columnKey = (p: MetricPoint) => p.period.replace(/^End of /, '');
 
-function periodRanks(): Map<string, number> {
-  const ranks = new Map<string, number>();
-  const set = app.state.historical;
-  const pack = app.state.pack;
-  if (set) mainPeriods(set).forEach((p, i) => ranks.set(p.label, i));
-  if (pack) {
-    ranks.set(ytdLabel(pack), 100);
-    pack.months.forEach((m, i) => { ranks.set(monthLabel(m.month), 200 + i); ranks.set(`${monthLabel(m.month)} (open)`, 200 + i); });
-    ranks.set(nextQuarterLabel(pack), 300);
-    ranks.set(`${nextQuarterLabel(pack)} target`, 400);
-  }
-  return ranks;
-}
-
 function visible(view: CustomView, p: MetricPoint): boolean {
   if (!view.showMonths && p.page === 'Monthly') return false;
   if (!view.showProjection && (p.basis === 'Projection' || p.basis === 'Target')) return false;
@@ -59,12 +43,11 @@ function visible(view: CustomView, p: MetricPoint): boolean {
 }
 
 function columnsFor(view: CustomView, metrics: Metric[]): Column[] {
-  const ranks = periodRanks();
   const cols = new Map<string, Column>();
   for (const m of metrics) {
     for (const p of m.points.filter((x) => visible(view, x))) {
       const key = columnKey(p);
-      if (!cols.has(key)) cols.set(key, { key, rank: ranks.get(key) ?? 500, basis: p.basis, months: m.flow ? p.months : null });
+      if (!cols.has(key)) cols.set(key, { key, rank: periodSortKey(key), basis: p.basis, months: m.flow ? p.months : null });
       else if (m.flow && p.months && !cols.get(key)!.months) cols.get(key)!.months = p.months;
     }
   }
@@ -101,7 +84,7 @@ export function customStatementBody(view: CustomView, all: Metric[], controls?: 
         cols.map((c) => {
           const v = valueAt(view, m, c.key);
           if (!v) dashes = true;
-          return h('td', { class: `num ${v?.isNegative() ? 'neg' : ''}` }, fmtMetric(m.unit, v));
+          return h('td', { class: `num ${v?.isNegative() ? 'neg' : ''}` }, fmtMetric(m, v));
         }),
         controls ? h('td', { class: 'row-tools' },
           h('button', { class: 'button small ghost', 'aria-label': `Move ${m.name} up`, disabled: i === 0, onclick: () => controls.move(i, -1) }, '↑'),
@@ -167,10 +150,10 @@ function templateCards(all: Metric[], rerender: () => void): HTMLElement {
 }
 
 export function customScreen(rerender: () => void): HTMLElement {
-  if (!app.state.historical && !app.state.pack) {
+  if (!hasData()) {
     return page('My statements', null, emptyState('No numbers yet', 'Load your spreadsheets first; then you can build statements from any figure.', { label: 'Load spreadsheets', href: '#/data' }));
   }
-  const all = buildMetrics(app.state.historical, app.state.pack);
+  const all = allMetrics();
   const views = app.state.customViews;
   const view = views.find((v) => v.id === currentId) ?? views[0] ?? null;
   const showTemplates = !view || creating;

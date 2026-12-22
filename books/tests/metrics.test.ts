@@ -57,3 +57,25 @@ describe('figures for the search bar', () => {
   });
 });
 
+
+describe('imported files as figures', () => {
+  it('turns a bank statement into money in, out, net, balance and categories by month', async () => {
+    const { buildMetrics: build, periodSortKey } = await import('../src/reporting/metrics');
+    const ds = {
+      kind: 'transactions' as const, id: 'bank', name: 'Bank', sources: ['b.csv'], importedAt: '2026-12-22T00:00:00Z',
+      rows: [
+        { date: '2026-10-02', description: 'Client', amount: '1000.00', balance: '1000.00', category: 'Sales' },
+        { date: '2026-10-05', description: 'Rent', amount: '-400.00', balance: '600.00', category: 'Rent' },
+        { date: '2026-11-03', description: 'Client', amount: '500.00', balance: '1100.00', category: 'Sales' },
+      ],
+    };
+    const all = build(null, null, [ds]);
+    const get = (id: string) => all.find((m) => m.id === id)!.points.map((p) => [p.period, p.value.toString()]);
+    expect(get('ds-bank-in')).toEqual([['Oct 2026', '1000'], ['Nov 2026', '500']]);
+    expect(get('ds-bank-out')).toEqual([['Oct 2026', '-400'], ['Nov 2026', '0']]);
+    expect(get('ds-bank-balance')).toEqual([['End of Oct 2026', '600'], ['End of Nov 2026', '1100']]);
+    expect(get('ds-bank-cat-sales')).toEqual([['Oct 2026', '1000'], ['Nov 2026', '500']]);
+    const order = ['Q4 2026 target', 'Oct 2026 (open)', 'FY25A', 'Jan–Sep 2026', 'Q4 2026', 'End of FY24A', 'Today'];
+    expect([...order].sort((a, b) => periodSortKey(a) - periodSortKey(b))).toEqual(['End of FY24A', 'FY25A', 'Jan–Sep 2026', 'Oct 2026 (open)', 'Q4 2026', 'Q4 2026 target', 'Today']);
+  });
+});

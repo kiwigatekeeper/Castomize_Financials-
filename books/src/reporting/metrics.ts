@@ -1,6 +1,7 @@
-import type { HistoricalSet, ManagementPack, PackLine } from '../domain/datasets';
+import type { Dataset, HistoricalSet, ManagementPack, PackLine } from '../domain/datasets';
 import { Dec, Money } from '../domain/money';
 import { slug } from '../import/grid';
+import { byCategory, monthly, NO_CATEGORY } from './datasets';
 import { balanceSheet, cashFlow, incomeStatement, mainPeriods, type Row } from './historical';
 import {
   latestKpi, monthLabel, nextQuarterLabel, outlook, pipelineSummary, runway, summarise, ytdAmounts, ytdLabel, type Summary,
@@ -37,6 +38,8 @@ export interface Metric {
   href: string;
   about: string;
   keywords: string[];
+  /** Set for imported files in another currency than SGD. */
+  currency?: string;
 }
 
 const dec = (v: string | null | undefined): Dec | null => (v == null ? null : new Dec(v));
@@ -93,7 +96,7 @@ const monthName = (m: { month: string; status: 'Open' | 'Closed' }) => `${monthL
 
 // ---------- the index ----------
 
-export function buildMetrics(set: HistoricalSet | null, pack: ManagementPack | null): Metric[] {
+export function buildMetrics(set: HistoricalSet | null, pack: ManagementPack | null, datasets: Dataset[] = []): Metric[] {
   const ctx: Ctx = { set, pack, ytd: pack ? summarise(pack, ytdAmounts(pack)) : null, proj: pack ? outlook(pack).projected : null };
   const metrics: Metric[] = [];
   const add = (m: Metric) => { if (m.points.length) metrics.push(m); };
@@ -351,7 +354,70 @@ export function buildMetrics(set: HistoricalSet | null, pack: ManagementPack | n
       points: [...ytdPoint(ctx, ytdSum, true), ...monthPoints(ctx, ls), ...projPoint(ctx, projSum, true)],
     });
   }
+
+  // --- Imported files: each becomes figures of its own.
+  for (const ds of datasets) {
+    const href = `#/imports/${encodeURIComponent(ds.id)}`;
+    const page = 'Imported file';
+    if (ds.kind === 'transactions') {
+      const months = monthly(ds);
+      const series = (pick: (m: (typeof months)[number]) => Money | null, prefix = ''): MetricPoint[] => months.flatMap((m) => {
+        const v = pick(m);
+        return v ? [{ period: `${prefix}${monthLabel(m.month)}`, months: prefix ? null : 1, value: v.amount, basis: 'Actual' as Basis, page, href }] : [];
+      });
+      const base = { group: ds.name, unit: 'money' as Unit, href, currency: ds.currency, keywords: ['bank', 'imported', 'statement', ds.name] };
+      add({ ...base, id: `ds-${ds.id}-in`, name: `${ds.name}: money in`, flow: true, about: `Everything that came in each month, from the imported file “${ds.name}”.`, points: series((m) => m.moneyIn) });
+      add({ ...base, id: `ds-${ds.id}-out`, name: `${ds.name}: money out`, flow: true, about: `Everything that went out each month (negative), from the imported file “${ds.name}”.`, points: series((m) => m.moneyOut) });
+      add({ ...base, id: `ds-${ds.id}-net`, name: `${ds.name}: net cash flow`, flow: true, keywords: [...base.keywords, 'cash flow', 'net'], about: `Money in minus money out, each month, from the imported file “${ds.name}”.`, points: series((m) => m.net) });
+      add({ ...base, id: `ds-${ds.id}-balance`, name: `${ds.name}: balance`, flow: false, keywords: [...base.keywords, 'balance', 'cash'], about: `The balance after the last line of each month, as written in the imported file “${ds.name}”.`, points: series((m) => m.closing, 'End of ') });
+      const cats = byCategory(ds).filter((c) => c.category !== NO_CATEGORY);
+      for (const c of cats) {
+        const rows = ds.rows.filter((t) => (t.category?.trim() || NO_CATEGORY) === c.category);
+        const points = months.flatMap((m) => {
+          const inMonth = rows.filter((t) => t.date.startsWith(m.month));
+          return inMonth.length ? [{ period: monthLabel(m.month), months: 1, value: Money.sum(inMonth.map((t) => Money.of(t.amount))).amount, basis: 'Actual' as Basis, page, href }] : [];
+        });
+        add({ ...base, id: `ds-${ds.id}-cat-${slug(c.category)}`, name: c.category, flow: true, keywords: [...base.keywords, 'category'], about: `Lines marked “${c.category}” in the imported file “${ds.name}”, added up each month.`, points });
+      }
+    } else {
+      const flow = ds.periods.length > 0 && ds.periods.every((p) => p.months !== null);
+      for (const l of ds.lines) {
+        add({
+          id: `ds-${ds.id}-${l.id}`, name: l.label, group: ds.name, unit: 'money', flow, href: `#/imports/${encodeURIComponent(ds.id)}`, currency: ds.currency,
+          keywords: ['imported', ds.name],
+          about: `A line of the imported file “${ds.name}”.`,
+          points: ds.periods.flatMap((p) => {
+            const v = l.values[p.key];
+            return v == null ? [] : [{ period: p.label, months: flow ? p.months : null, value: new Dec(v), basis: 'Actual' as Basis, page, href }];
+          }),
+        });
+      }
+    }
+  }
   return metrics;
+}
+
+/**
+ * A number that puts period labels in time order, whatever their source:
+ * FY2025 < Jan–Sep 2026 < Oct 2026 < Q4 2026 < Q4 2026 target. Unknown labels go last.
+ */
+export function periodSortKey(label: string): number {
+  let s = label.replace(/^End of /, '').replace(/\s*\(open\)$/, '').trim();
+  let extra = 0;
+  if (/ target$/i.test(s)) { extra = 0.5; s = s.replace(/ target$/i, ''); }
+  if (/^today$/i.test(s)) return 99_999_999;
+  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const yearMatch = /(?:FY\s?'?|\b)((?:19|20)\d{2}|\d{2})(?:[A-Z]?\b|$)/i.exec(s.replace(/–/g, '-'));
+  if (!yearMatch) return 99_999_998;
+  let year = Number(yearMatch[1]);
+  if (year < 100) year += 2000;
+  let month = 12;
+  const named = [...s.toLowerCase().matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/g)].map((m) => months.indexOf(m[1]!) + 1);
+  if (named.length) month = named.at(-1)!;
+  else if (/Q([1-4])/i.test(s)) month = Number(/Q([1-4])/i.exec(s)![1]) * 3;
+  else if (/H([12])/i.test(s)) month = Number(/H([12])/i.exec(s)![1]) * 6;
+  else if (/^\d{4}[-/](\d{1,2})$/.test(s)) month = Number(/^\d{4}[-/](\d{1,2})$/.exec(s)![1]);
+  return year * 100 + month + extra;
 }
 
 // ---------- search ----------

@@ -154,3 +154,52 @@ export interface ManagementPack {
 }
 
 export const DEFAULT_COMMITTED_STAGES = ['Signed agreement', 'Purchase order'];
+
+// ---------- Files brought in through "Import a file" ----------
+
+/** One line of a bank statement or any list of dated amounts. Money in is positive, money out negative. */
+export interface ImportedTransaction {
+  date: string; // YYYY-MM-DD
+  description: string;
+  amount: string;
+  balance: string | null;
+  category: string | null;
+}
+
+export interface ImportedPeriod { key: string; label: string; months: number | null }
+export interface ImportedLine { id: string; label: string; values: Record<string, string | null> }
+
+interface DatasetBase {
+  id: string;
+  name: string;
+  /** Currency of the file's amounts (no conversion is made). Missing means SGD. */
+  currency?: string;
+  /** File names it was built from, oldest first. */
+  sources: string[];
+  importedAt: string;
+}
+
+/** A list of dated amounts: bank statements, card statements, expense lists, invoice lists. */
+export interface TransactionsDataset extends DatasetBase { kind: 'transactions'; rows: ImportedTransaction[] }
+
+/** A table of lines by period: a P&L, a budget, KPIs by month. */
+export interface TableDataset extends DatasetBase { kind: 'table'; periods: ImportedPeriod[]; lines: ImportedLine[] }
+
+export type Dataset = TransactionsDataset | TableDataset;
+
+/** What each column of an imported file holds. */
+export type ColumnRole = 'ignore' | 'date' | 'description' | 'amount' | 'in' | 'out' | 'balance' | 'category' | 'sign';
+
+/** A layout confirmed once, recognised automatically next time a file with the same headings comes in. */
+export interface SavedLayout {
+  signature: string;
+  kind: 'transactions' | 'table';
+  name: string;
+  sheet: string;
+  headerRow: number;
+  roles: ColumnRole[];
+  dayFirst: boolean;
+  labelCol: number;
+  periodCols: number[];
+  savedAt: string;
+}
