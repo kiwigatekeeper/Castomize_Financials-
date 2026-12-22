@@ -125,9 +125,19 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
           toast('Version restored');
           rerender();
         },
-      }, 'Restore') : null))));
+      }, 'Restore') : null,
+      entry.historicalSnapshot ? h('button', {
+        class: 'button small',
+        onclick: async () => {
+          if (!window.confirm('Put the financial statements back as they were just before this change? Any change made after it is undone too.')) return;
+          app.state.historical = structuredClone(entry.historicalSnapshot!);
+          await persist({ kind: 'restore', summary: `Undid: ${entry.summary}` });
+          toast('Change undone');
+          rerender();
+        },
+      }, 'Undo') : null))));
 
-  return page('Data & settings', 'Load spreadsheets, keep backups, change how numbers look.',
+  return page('Data & settings', null,
     card('Import spreadsheets', drop,
       loaded.length ? h('ul', { class: 'loaded' }, loaded.map((l) => h('li', null, '✓ ', l))) : h('p', { class: 'muted' }, 'Nothing loaded yet.'),
       importWarnings.length ? h('details', null, h('summary', null, `${importWarnings.length} import notes`), h('ul', null, importWarnings.map((w) => h('li', null, w)))) : null),

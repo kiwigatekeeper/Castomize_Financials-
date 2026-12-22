@@ -2,7 +2,7 @@ import { isDecimalText, Money } from '../../domain/money';
 import { fmtK, fmtNum, fmtQty } from '../../reporting/format';
 import { pipelineSummary } from '../../reporting/management';
 import { app } from '../app';
-import { card, emptyState, kpi, note, page, sourceLine, table } from '../components';
+import { card, emptyState, kpi, note, page, table } from '../components';
 import { h, toast } from '../dom';
 import { saveBar } from './outlook';
 
@@ -26,7 +26,7 @@ export function pipelineScreen(rerender: () => void): HTMLElement {
       },
     });
 
-  return page('Sales pipeline', 'Deals by stage. Only the stages ticked as committed count in "Signed & ordered".',
+  return page('Sales pipeline', null,
     saveBar(rerender, 'pipeline'),
     h('div', { class: 'kpis' },
       kpi('Signed & ordered', fmtK(sum.committed.value), `${sum.committed.deals} deals · ${fmtQty(sum.committed.units)} units`),
@@ -68,6 +68,5 @@ export function pipelineScreen(rerender: () => void): HTMLElement {
           pipe.deals.push({ id: globalThis.crypto.randomUUID(), market: '', deal: '', stage: pipe.stages.at(-1) ?? 'Enquiry', units: null, value: null, timing: '', notes: '' });
           dirty();
         },
-      }, '+ Add a deal')),
-    sourceLine(pack.sourceName, pack.importedAt));
+      }, '+ Add a deal')));
 }

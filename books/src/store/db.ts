@@ -34,6 +34,8 @@ export interface LogEntry {
   summary: string;
   /** For assumption edits: the pack as saved, so any version can be restored. */
   packSnapshot?: ManagementPack;
+  /** For edits to the financial statements: the statements as they were just before the change, for Undo. */
+  historicalSnapshot?: HistoricalSet;
 }
 
 export const emptyState = (): SavedState => ({

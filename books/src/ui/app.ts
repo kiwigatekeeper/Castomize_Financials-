@@ -8,6 +8,8 @@ export const app = {
   journals: [] as Journal[],
   /** Unsaved edits on the Outlook, Monthly or Pipeline screens. */
   dirty: false,
+  /** The Edit figures switch. Off when the app opens, so nothing changes by accident. */
+  editing: false,
 };
 
 export async function boot(): Promise<void> {

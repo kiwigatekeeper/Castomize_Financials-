@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 · edit switch and investor PDF
+
+- **Edit figures switch** in the menu. Off when the app opens: every figure is read-only and edit buttons are hidden, so nothing changes by accident. On: a striped band says so, and figures can be changed on screen.
+  - Statements: every line of the detailed P&L, the balance sheet and the cash flow gets a box; totals add up by themselves and a ⚠ shows where they now differ from the workbook.
+  - Year to date: one box per line.
+  - Outlook, Monthly, Pipeline and Ledger actions only work with the switch on.
+  - Every change is listed in History (Data page); statement changes have an Undo button.
+- **Export PDF**: an investor report with a cover page and contents. Choose the sections and the title, check the preview, then Download PDF (the browser's "Save as PDF"). A4, statements upright, wide tables sideways, page numbers and the company name in the footer.
+- Removed the "Source: …" lines and the subtitles under page titles.
+
 ## 0.2.0 · new look
 
 - Same style as the other Castomize sites: logo sticker, thick ink outlines with solid shadows, pastel KPI tiles (big number, small label), dark table headers.

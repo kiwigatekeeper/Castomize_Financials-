@@ -50,6 +50,16 @@ export function knownCategories(): string[] {
   return IS_LAYOUT.flatMap((r) => r.categories ?? []);
 }
 
+/** The detailed P&L lines that add up to one income-statement row (empty for subtotals). */
+export function detailLinesFor(set: HistoricalSet, rowId: string): HistoricalSet['detail'] {
+  if (rowId === 'other-not-in-the-layout') {
+    const known = new Set(knownCategories());
+    return set.detail.filter((d) => !known.has(d.category));
+  }
+  const spec = IS_LAYOUT.find((r) => slug(r.label) === rowId);
+  return spec?.categories ? set.detail.filter((d) => spec.categories!.includes(d.category)) : [];
+}
+
 export function incomeStatement(set: HistoricalSet): Row[] {
   const byLabel = new Map<string, Row>();
   const rows: Row[] = [];

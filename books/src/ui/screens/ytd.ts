@@ -1,13 +1,13 @@
-import { ratio, type Money } from '../../domain/money';
-import { fmtK, fmtMonths, fmtPct } from '../../reporting/format';
+import { Money, ratio } from '../../domain/money';
+import { fmtK, fmtMoney, fmtMonths, fmtPct } from '../../reporting/format';
 import { perMonth, runway, summarise, ytdAmounts, ytdLabel } from '../../reporting/management';
-import { app } from '../app';
-import { card, chart, emptyState, kpi, moneyCell, note, page, palette, sourceLine, table, toNumber } from '../components';
-import { h } from '../dom';
+import { app, persist } from '../app';
+import { card, chart, emptyState, figureInput, kpi, moneyCell, note, page, palette, table, toNumber } from '../components';
+import { h, toast } from '../dom';
 
 interface PnlRow { label: string; amount: Money; kind?: 'subtotal' | 'total' | 'pct'; pct?: string }
 
-export function ytdScreen(): HTMLElement {
+export function ytdScreen(rerender: () => void = () => undefined): HTMLElement {
   const pack = app.state.pack;
   if (!pack) return page('Year to date', null, emptyState('No YTD figures loaded', 'Import the YTD / projections workbook.', { label: 'Load spreadsheets', href: '#/data' }));
   const d = app.state.settings.tableDecimals;
@@ -32,7 +32,26 @@ export function ytdScreen(): HTMLElement {
   const revLines = pack.lines.filter((l) => l.kind === 'revenue');
   const pal = palette();
 
-  return page(`Year to date · ${ytdLabel(pack)}`, `${months} months · S$ · income positive, costs negative`,
+  // With the Edit switch on: every imported year-to-date figure, one box per line.
+  const editCard = app.editing ? card('✏️ Year-to-date figures by line',
+    note('Income is positive, costs are negative. Press Enter or click elsewhere to save; every total on this page follows.'),
+    table([
+      { label: 'Line', value: (l: typeof pack.lines[number]) => l.label },
+      { label: 'Type / category', value: (l) => (l.kind === 'revenue' ? l.revenueType ?? '' : l.costCategory ?? '') },
+      {
+        label: `YTD (${ytdLabel(pack)})`, numeric: true,
+        value: (l) => figureInput(l.ytd, `${l.label}, year to date`, `ytd:${l.id}`, (v) => void (async () => {
+          const old = l.ytd;
+          l.ytd = v ?? '0.00';
+          await persist({ kind: 'edit', summary: `Changed "${l.label}" year to date: ${fmtMoney(Money.of(old))} → ${fmtMoney(Money.of(l.ytd))}`, packSnapshot: structuredClone(pack) });
+          toast('Saved');
+          rerender();
+        })()),
+      },
+    ], pack.lines)) : null;
+
+  return page(`Year to date · ${ytdLabel(pack)}`, null,
+    editCard,
     h('div', { class: 'kpis' },
       kpi('Total revenue', fmtK(s.totalRevenue), `${fmtK(perMonth(s.totalRevenue, months))} a month on average`),
       kpi('Gross margin', fmtPct(s.grossMargin), 'On commercial revenue'),
@@ -74,6 +93,5 @@ export function ytdScreen(): HTMLElement {
           { label: 'YTD', numeric: true, value: (c) => moneyCell(c.amount, d) },
           { label: '% of costs', numeric: true, value: (c) => fmtPct(ratio(c.amount, s.totalCosts)) },
           { label: 'Monthly average', numeric: true, value: (c) => moneyCell(perMonth(c.amount, months), d) },
-        ], [{ category: 'Direct Costs', amount: s.directCosts }, ...s.costsByCategory]))),
-    sourceLine(pack.sourceName, pack.importedAt));
+        ], [{ category: 'Direct Costs', amount: s.directCosts }, ...s.costsByCategory]))));
 }

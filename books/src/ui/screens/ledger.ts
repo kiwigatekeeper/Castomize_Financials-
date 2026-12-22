@@ -152,7 +152,7 @@ export function ledgerScreen(rerender: () => void): HTMLElement {
       chain.className = r.ok ? 'ok-text' : 'error-text';
     });
     blocks.push(card('Trial balance',
-      h('label', { class: 'inline' }, 'As at ', h('input', { type: 'date', value: tbDate, onchange: (e: Event) => { tbDate = (e.target as HTMLInputElement).value; rerender(); } })),
+      h('label', { class: 'inline', 'data-keep': '' }, 'As at ', h('input', { type: 'date', value: tbDate, onchange: (e: Event) => { tbDate = (e.target as HTMLInputElement).value; rerender(); } })),
       table([
         { label: 'Code', value: (r: (typeof tb.rows)[number]) => r.code },
         { label: 'Account', value: (r) => r.name },
@@ -167,5 +167,5 @@ export function ledgerScreen(rerender: () => void): HTMLElement {
   blocks.push(card('What comes next',
     h('p', null, 'After the opening balances, the ledger grows from your documents: bank statements, bills, receipts, your sales invoices and funding papers. Those screens are the next build phases (see docs/ROADMAP.md).')));
 
-  return page('Ledger', 'Double-entry books. Every journal adds up to zero, and posted journals are never edited, only reversed.', ...blocks);
+  return page('Ledger', null, ...blocks);
 }

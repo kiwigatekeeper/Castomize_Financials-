@@ -2,23 +2,19 @@ import {
   ArcElement, BarController, BarElement, CategoryScale, Chart, DoughnutController, Legend,
   LinearScale, LineController, LineElement, PointElement, Tooltip, type ChartConfiguration,
 } from 'chart.js';
-import type { Money } from '../domain/money';
+import { isDecimalText, Money } from '../domain/money';
 import { fmtNum } from '../reporting/format';
 import type { Check, Level } from '../reporting/checks';
-import { h, type Child } from './dom';
+import { h, toast, type Child } from './dom';
 
 Chart.register(ArcElement, BarController, BarElement, CategoryScale, DoughnutController, Legend, LinearScale, LineController, LineElement, PointElement, Tooltip);
 
-/**
- * A page: title on the left. Text in the second slot becomes a line under the title;
- * elements (buttons, badges) sit on the right.
- */
-export function page(title: string, subtitle: Child, ...content: Child[]): HTMLElement {
-  const isText = typeof subtitle === 'string' || typeof subtitle === 'number';
+/** A page: the title on the left, optional buttons or badges on the right. */
+export function page(title: string, actions: Child, ...content: Child[]): HTMLElement {
   return h('section', { class: 'page' },
     h('header', { class: 'page-header' },
-      h('div', { class: 'page-title' }, h('h1', null, title), isText ? h('p', { class: 'subtitle' }, subtitle) : null),
-      !isText && subtitle ? h('div', { class: 'page-actions' }, subtitle) : null),
+      h('div', { class: 'page-title' }, h('h1', null, title)),
+      actions ? h('div', { class: 'page-actions' }, actions) : null),
     ...content);
 }
 
@@ -37,10 +33,6 @@ export function kpi(label: string, value: string, note?: string, tone?: 'good' |
     h('div', { class: 'kpi-label' }, label),
     h('div', { class: 'kpi-value' }, value),
     note ? h('div', { class: 'kpi-note' }, note) : null);
-}
-
-export function sourceLine(name: string, importedAt: string): HTMLElement {
-  return h('p', { class: 'source' }, `Source: ${name} · imported ${new Date(importedAt).toLocaleString()}`);
 }
 
 export function note(text: Child, kind: 'info' | 'warn' = 'info'): HTMLElement {
@@ -85,6 +77,18 @@ export function destroyCharts(): void {
   while (charts.length) charts.pop()!.destroy();
 }
 
+/** Redraws every chart at its current size (used just before printing). */
+export function resizeCharts(): void {
+  for (const c of charts) if (c.options.responsive) c.resize();
+}
+
+let animateCharts = true;
+/** Charts built inside fn are drawn without the grow-in animation (for the PDF report). */
+export function withStillCharts<T>(fn: () => T): T {
+  animateCharts = false;
+  try { return fn(); } finally { animateCharts = true; }
+}
+
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 const compact = new Intl.NumberFormat('en-SG', { notation: 'compact', maximumFractionDigits: 1 });
@@ -127,7 +131,7 @@ function styleCharts(): void {
 }
 
 /** Splits a long axis label over two or three lines instead of tilting it. */
-function wrapLabel(label: unknown, width = 18): unknown {
+function wrapLabel(label: unknown, width = 16): unknown {
   if (typeof label !== 'string' || label.length <= width) return label;
   const lines: string[] = [];
   let line = '';
@@ -142,10 +146,24 @@ export function chart(config: ChartConfiguration, height = 260): HTMLElement {
   const canvas = h('canvas', { role: 'img', 'aria-label': 'Chart' });
   const box = h('div', { class: 'chart-box', style: `height:${height}px` }, canvas);
   if (config.type !== 'doughnut' && config.data.labels) config.data.labels = config.data.labels.map((l) => wrapLabel(l));
+  const still = !animateCharts;
   const draw = () => {
     if (!canvas.isConnected) return;
     styleCharts();
-    charts.push(new Chart(canvas, { ...config, options: { responsive: true, maintainAspectRatio: false, ...config.options } }));
+    // Report charts keep the size of their preview, which is the size of the printed page,
+    // so printing never squeezes or crops them.
+    // They are drawn a third larger and shown at the box size, so labels come out smaller and stay clear.
+    if (still) { canvas.width = Math.round(box.clientWidth * 1.3); canvas.height = Math.round(height * 1.3); }
+    charts.push(new Chart(canvas, {
+      ...config,
+      options: {
+        responsive: !still, maintainAspectRatio: false,
+        // Sharper on high-resolution screens and in PDFs.
+        devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+        ...(still ? { animation: false } : {}),
+        ...config.options,
+      },
+    }));
   };
   // Draw once the page is on screen and the fonts are ready, so the bars grow in with the right letters.
   queueMicrotask(() => { void (document.fonts?.ready ?? Promise.resolve()).then(() => requestAnimationFrame(draw)); });
@@ -167,4 +185,65 @@ export function emptyState(title: string, text: string, action?: { label: string
     h('h2', null, title),
     h('p', null, text),
     action ? h('a', { class: 'button primary', href: action.href }, action.label) : null);
+}
+
+// ---------- Editing figures ----------
+
+/** Reads a typed figure: "1,234.5", "(1,234)", "-1234" or "−1234". Empty means no figure. */
+export function parseFigure(raw: string): string | null | 'bad' {
+  const t = raw.replace(/[,\s]/g, '').replace(/\u2212/g, '-').replace(/^\((.*)\)$/, '-$1');
+  if (!t) return null;
+  return isDecimalText(t) ? Money.of(t).round().toString() : 'bad';
+}
+
+/** A stored amount shown for typing: "-308143.00" becomes "-308143". */
+export const plainFigure = (v: string | null | undefined): string => (v == null ? '' : v.replace(/\.00$/, ''));
+
+/**
+ * A box to change one figure. It commits when you press Enter or leave the box,
+ * and only if the value really changed.
+ */
+export function figureInput(value: string | null | undefined, label: string, key: string, commit: (v: string | null) => void): HTMLInputElement {
+  return h('input', {
+    class: 'num-input', inputmode: 'decimal', value: plainFigure(value), placeholder: '–', 'aria-label': label, 'data-key': key,
+    onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') (e.target as HTMLInputElement).blur(); },
+    onchange: (e: Event) => {
+      const input = e.target as HTMLInputElement;
+      const v = parseFigure(input.value);
+      if (v === 'bad') { toast('Please type a number. Costs are negative, e.g. -1200', 'error'); input.value = plainFigure(value); return; }
+      if (v === (value ?? null) || (v && value && Money.of(v).equals(Money.of(value)))) { input.value = plainFigure(value); return; }
+      commit(v);
+    },
+  });
+}
+
+/**
+ * With the Edit switch off, every editing control on the page becomes plain,
+ * read-only text and edit-only buttons disappear. Tabs, page actions and anything
+ * marked data-keep stay usable.
+ */
+export function lockEdits(root: HTMLElement): void {
+  root.classList.add('viewing');
+  root.querySelectorAll<HTMLElement>('input, select, textarea, button').forEach((el) => {
+    if (el.closest('[data-keep], .page-actions, .tabs')) return;
+    if (el instanceof HTMLButtonElement) { el.hidden = true; return; }
+    (el as HTMLInputElement).disabled = true;
+    el.tabIndex = -1;
+  });
+}
+
+/** Turns boxes and lists into plain text, for the PDF report. */
+export function flattenControls(root: HTMLElement): void {
+  root.querySelectorAll('button, .save-bar').forEach((el) => el.remove());
+  root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select').forEach((el) => {
+    let text: string;
+    if (el instanceof HTMLSelectElement) text = el.selectedOptions[0]?.textContent ?? '';
+    else if (el.type === 'checkbox') text = el.checked ? '✓' : '';
+    else if (!el.value.trim()) text = '–';
+    else if (el.classList.contains('num-input')) {
+      const v = parseFigure(el.value);
+      text = v && v !== 'bad' ? fmtNum(Money.of(v), Money.of(v).amount.isInteger() ? 0 : 2) : el.value;
+    } else text = el.value;
+    el.replaceWith(h('span', { class: `flat ${text.startsWith('(') ? 'neg' : ''}` }, text));
+  });
 }

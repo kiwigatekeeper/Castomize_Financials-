@@ -6,7 +6,7 @@ import {
   latestKpi, nextQuarterLabel, outlook, pipelineSummary, runway, summarise, tracker, ytdAmounts, ytdLabel,
 } from '../../reporting/management';
 import { app } from '../app';
-import { card, chart, checkBadge, emptyState, group, kpi, note, page, palette, sourceLine, toNumber } from '../components';
+import { card, chart, checkBadge, emptyState, group, kpi, note, page, palette, toNumber } from '../components';
 import { h } from '../dom';
 
 export function homeScreen(): HTMLElement {
@@ -74,12 +74,11 @@ export function homeScreen(): HTMLElement {
           options: { indexAxis: 'y', plugins: { legend: { display: false } } },
         }),
         note('Bars cover different lengths of time: compare them with care.'))));
-    blocks.push(sourceLine(pack.sourceName, pack.importedAt));
   } else {
     blocks.push(note('Load the YTD / projections workbook to see this year’s snapshot.', 'warn'));
   }
 
   return page('Investor snapshot',
-    h('span', null, checkBadge(checks), ' ', h('button', { class: 'button small', onclick: () => window.print() }, 'Print / save as PDF')),
+    [checkBadge(checks), h('a', { class: 'button small', href: '#/report' }, '📄 Export PDF report')],
     ...blocks);
 }

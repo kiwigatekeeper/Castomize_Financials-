@@ -3,7 +3,7 @@ import type { PackLine, RevenueType } from '../../domain/datasets';
 import { fmtK, fmtNum, fmtPct } from '../../reporting/format';
 import { DIRECT_COSTS, nextQuarterLabel, outlook, pipelineSummary, ytdLabel } from '../../reporting/management';
 import { app, persist } from '../app';
-import { card, emptyState, kpi, moneyCell, note, page, sourceLine } from '../components';
+import { card, emptyState, kpi, moneyCell, note, page, plainFigure } from '../components';
 import { h, toast } from '../dom';
 
 const REVENUE_TYPES: RevenueType[] = ['Commercial', 'Grant', 'Other'];
@@ -73,7 +73,7 @@ function ruleControls(line: PackLine, rerender: () => void): HTMLElement[] {
 
   const input = line.projection.mode === 'fixed'
     ? h('input', {
-        class: 'num-input', inputmode: 'decimal', value: line.projection.amount, 'aria-label': `${line.label} projected amount`,
+        class: 'num-input', inputmode: 'decimal', value: plainFigure(line.projection.amount), 'aria-label': `${line.label} projected amount`,
         onchange: (e: Event) => {
           const v = parseAmount((e.target as HTMLInputElement).value);
           if (v === null) { toast('Please type a number, e.g. -2500 or 2500.50', 'error'); rerender(); return; }
@@ -152,7 +152,7 @@ export function outlookScreen(rerender: () => void): HTMLElement {
       h('option', { value: 'flow', selected: k.kind === 'flow' }, 'Adds up over months'),
       h('option', { value: 'stock', selected: k.kind === 'stock' }, 'Level at a date')))));
 
-  return page(`Outlook · ${q}`, `Your assumptions, live. Change anything below and every figure updates; nothing is saved until you click Save version.`,
+  return page(`Outlook · ${q}`, null,
     saveBar(rerender, `${q} assumptions`),
     h('div', { class: 'kpis' },
       kpi('Projected revenue', fmtK(o.projected.totalRevenue), `vs ${fmtK(o.ytdAvg.totalRevenue)} average quarter so far`),
@@ -184,6 +184,5 @@ export function outlookScreen(rerender: () => void): HTMLElement {
           })),
         note('Runway divides this by the average monthly loss of the same period. Without it, the latest month-end cash is used, which mixes two periods.'),
         pack.cashEndOfYtd ? h('p', null, 'Runway uses ', h('strong', null, fmtK(Money.of(pack.cashEndOfYtd))), '.') : null,
-        h('p', { class: 'muted' }, `Undrawn funding / grants receivable: ${pack.undrawnFunding ? fmtK(Money.of(pack.undrawnFunding)) : 'not entered'}`))),
-    sourceLine(pack.sourceName, pack.importedAt));
+        h('p', { class: 'muted' }, `Undrawn funding / grants receivable: ${pack.undrawnFunding ? fmtK(Money.of(pack.undrawnFunding)) : 'not entered'}`))));
 }

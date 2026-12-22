@@ -72,6 +72,11 @@ export function healthScreen(): HTMLElement {
 
   const counts = (lvl: Check['level']) => checks.filter((c) => c.level === lvl).length;
   return page('Health check',
-    `${counts('error')} problems · ${counts('warn')} things to check · ${counts('info')} notes · ${counts('ok')} passed. The app re-adds every total itself instead of trusting the spreadsheet.`,
+    [
+      h('span', { class: `pill ${counts('error') ? 'pill-error' : 'pill-ok'}` }, `${counts('error')} problem${counts('error') === 1 ? '' : 's'}`),
+      h('span', { class: 'pill pill-warn' }, `${counts('warn')} to check`),
+      h('span', { class: 'pill pill-info' }, `${counts('info')} note${counts('info') === 1 ? '' : 's'}`),
+      h('span', { class: 'pill pill-ok' }, `${counts('ok')} passed`),
+    ],
     list);
 }

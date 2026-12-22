@@ -2,7 +2,7 @@ import { Dec, isDecimalText, Money } from '../../domain/money';
 import { fmtPct, fmtQty } from '../../reporting/format';
 import { monthLabel, nextQuarterLabel, tracker } from '../../reporting/management';
 import { app } from '../app';
-import { card, chart, emptyState, lineColors, moneyCell, note, page, palette, sourceLine } from '../components';
+import { card, chart, emptyState, lineColors, moneyCell, note, page, palette, plainFigure } from '../components';
 import { h, toast } from '../dom';
 import { saveBar } from './outlook';
 
@@ -22,7 +22,7 @@ export function monthlyScreen(rerender: () => void): HTMLElement {
 
   const cellInput = (value: string | null, label: string, set: (v: string | null) => void) =>
     h('input', {
-      class: 'num-input', inputmode: 'decimal', value: value ?? '', placeholder: '–', 'aria-label': label,
+      class: 'num-input', inputmode: 'decimal', value: plainFigure(value), placeholder: '–', 'aria-label': label,
       onchange: (e: Event) => {
         const v = parse((e.target as HTMLInputElement).value);
         if (v === 'bad') { toast('Please type a number. Costs are negative, e.g. -1200', 'error'); rerender(); return; }
@@ -78,7 +78,7 @@ export function monthlyScreen(rerender: () => void): HTMLElement {
   });
   const projCum = labels.map((_, i) => t.revenue.projection.times(String(i)).dividedBy(String(pack.months.length)).amount.toNumber());
 
-  return page(`Monthly tracker · ${nextQuarterLabel(pack)}`, `${t.closedCount} of ${pack.months.length} months closed`,
+  return page(`Monthly tracker · ${nextQuarterLabel(pack)}`, null,
     saveBar(rerender, 'monthly actuals'),
     card(null,
       note('Type each month’s figures (costs as negative numbers), then mark the month Closed when final. Only closed months count in the chart.'),
@@ -108,6 +108,5 @@ export function monthlyScreen(rerender: () => void): HTMLElement {
             { label: 'Projection, spread evenly', data: projCum, borderColor: lineColors()[1], backgroundColor: palette()[1], borderDash: [6, 4] },
           ],
         },
-      })),
-    sourceLine(pack.sourceName, pack.importedAt));
+      })));
 }
