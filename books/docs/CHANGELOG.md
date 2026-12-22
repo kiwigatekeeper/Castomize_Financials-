@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 · grouped menu, smoother moves
+
+- The menu has 5 items instead of 10, so it fits on laptop screens: Snapshot · Statements (Financial statements, My statements) · This year (Year to date, Outlook, Monthly tracker) · Pipeline · Books (Ledger, Health check, Data & settings). Groups open on hover or click, with a one-line description of each page; arrows, Enter and Escape work too.
+- The top bar is built once and stays on screen; only the page changes. The yellow highlight glides to the group you open, with a small bounce.
+- Page changes "fade through": the old page leaves before the new one glides in, so the two never overlap.
+- The phone menu shows the same groups with headings, and appears below 760 px.
+- The search box shrinks before the top bar wraps.
+
 ## 0.6.1 · phone menu
 
 - On phones and small tablets (980 px wide or less) the menu bar becomes one yellow button showing the current section; tapping it opens the full list. Tapping elsewhere or pressing Escape closes it. Computers keep the full bar.

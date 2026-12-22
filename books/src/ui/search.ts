@@ -16,11 +16,11 @@ export function searchBox(): HTMLElement {
   const all = () => (index ??= buildMetrics(app.state.historical, app.state.pack));
   let results: Metric[] = [];
   let active = -1;
-  const hasData = Boolean(app.state.historical || app.state.pack);
+  const hasData = () => Boolean(app.state.historical || app.state.pack);
 
   const input = h('input', {
     type: 'search', class: 'search-input', autocomplete: 'off', spellcheck: 'false',
-    placeholder: hasData ? 'Search a figure: revenue, cash, burn…' : 'Load spreadsheets to search figures',
+    placeholder: placeholder(),
     'aria-label': 'Search a figure', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'search-results', 'aria-autocomplete': 'list',
   });
   const list = h('ul', { id: 'search-results', class: 'search-results', role: 'listbox', hidden: true });
@@ -39,7 +39,7 @@ export function searchBox(): HTMLElement {
     results = q ? searchMetrics(all(), q) : SUGGESTED.map((id) => all().find((m) => m.id === id)).filter((m): m is Metric => Boolean(m));
     active = results.length ? Math.min(Math.max(active, 0), results.length - 1) : -1;
     clear(list);
-    if (!hasData) list.append(h('li', { class: 'sr-empty' }, 'Load your spreadsheets first, on the Data page.'));
+    if (!hasData()) list.append(h('li', { class: 'sr-empty' }, 'Load your spreadsheets first, on the Data page.'));
     else if (!results.length) list.append(h('li', { class: 'sr-empty' }, `No figure matches “${q}”. Try revenue, cash, salary or a line name.`));
     else {
       if (!q) list.append(h('li', { class: 'sr-head', role: 'presentation' }, 'Popular figures'));
@@ -71,7 +71,8 @@ export function searchBox(): HTMLElement {
   };
 
   input.addEventListener('input', () => { active = 0; show(); });
-  input.addEventListener('focus', show);
+  // The figures are gathered again each time, so imports and edits show up straight away.
+  input.addEventListener('focus', () => { index = null; show(); });
   input.addEventListener('blur', () => setTimeout(close, 120));
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' && results.length) { e.preventDefault(); active = (active + 1) % results.length; mark(); }
@@ -85,6 +86,14 @@ export function searchBox(): HTMLElement {
     input,
     h('kbd', { class: 'search-key', 'aria-hidden': 'true', title: 'Press / to search' }, '/'),
     list);
+}
+
+const placeholder = () => (app.state.historical || app.state.pack ? 'Search a figure: revenue, cash, burn…' : 'Load spreadsheets to search figures');
+
+/** Keeps the search bar's hint in step with whether spreadsheets are loaded. */
+export function syncSearch(): void {
+  const box = document.querySelector<HTMLInputElement>('.search-input');
+  if (box) box.placeholder = placeholder();
 }
 
 // Press / anywhere (outside a text box) to jump into the search bar.
