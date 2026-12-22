@@ -181,7 +181,6 @@ export function toNumber(m: Money): number {
 
 export function emptyState(title: string, text: string, action?: { label: string; href: string }): HTMLElement {
   return h('div', { class: 'empty' },
-    h('div', { class: 'empty-art', 'aria-hidden': 'true' }, '📒'),
     h('h2', null, title),
     h('p', null, text),
     action ? h('a', { class: 'button primary', href: action.href }, action.label) : null);

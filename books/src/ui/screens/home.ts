@@ -12,7 +12,7 @@ import { h } from '../dom';
 export function homeScreen(): HTMLElement {
   const { pack, historical } = app.state;
   if (!pack && !historical) {
-    return page('Welcome 👋', null, emptyState(
+    return page('Welcome', null, emptyState(
       'No numbers yet. Feed me a spreadsheet!',
       'Load your financial statements and your YTD / projections workbook. They are read right here in your browser and never leave this computer.',
       { label: 'Load spreadsheets', href: '#/data' }));
@@ -31,7 +31,7 @@ export function homeScreen(): HTMLElement {
     const tr = tracker(pack);
     const out = outlook(pack);
     const pipe = pipelineSummary(pack);
-    blocks.push(group('💰 Financial progress',
+    blocks.push(group('Financial progress',
       h('div', { class: 'kpis' },
         kpi(`Commercial revenue (${ytdLabel(pack)})`, fmtK(ytd.commercialRevenue), `${fmtPct(ytd.commercialShare, 0)} of total revenue`),
         kpi(`Gross margin (${ytdLabel(pack)})`, fmtPct(ytd.grossMargin), 'Commercial revenue less direct costs'),
@@ -39,7 +39,7 @@ export function homeScreen(): HTMLElement {
         kpi('Cash runway', fmtMonths(rw.months), rw.cash ? `${fmtK(rw.cash)} ÷ ${fmtK(rw.burnPerMonth)} average monthly loss` : rw.cashSource, rw.months && rw.months.lessThan(6) ? 'bad' : undefined)),
       note(`Runway: ${rw.cashSource}. ${rw.basisNote}`)));
 
-    blocks.push(group('🚀 Operational progress',
+    blocks.push(group('Operational progress',
       h('div', { class: 'kpis' },
         ...pack.kpis.filter((k) => !k.derived).map((k) => {
           const v = latestKpi(pack, k.id);
@@ -79,6 +79,6 @@ export function homeScreen(): HTMLElement {
   }
 
   return page('Investor snapshot',
-    [checkBadge(checks), h('a', { class: 'button small', href: '#/report' }, '📄 Export PDF report')],
+    [checkBadge(checks), h('a', { class: 'button small', href: '#/report' }, 'Export PDF report')],
     ...blocks);
 }

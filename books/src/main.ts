@@ -18,19 +18,19 @@ import { searchBox } from './ui/search';
 import { statementsScreen } from './ui/screens/statements';
 import { ytdScreen } from './ui/screens/ytd';
 
-const ROUTES: { path: string; label: string; emoji: string; screen: (rerender: () => void, param: string) => HTMLElement | Promise<HTMLElement> }[] = [
-  { path: 'home', label: 'Snapshot', emoji: '📊', screen: () => homeScreen() },
-  { path: 'statements', label: 'Statements', emoji: '📚', screen: statementsScreen },
-  { path: 'custom', label: 'My statements', emoji: '🧩', screen: customScreen },
-  { path: 'ytd', label: 'Year to date', emoji: '📅', screen: ytdScreen },
-  { path: 'outlook', label: 'Outlook', emoji: '🔭', screen: outlookScreen },
-  { path: 'monthly', label: 'Monthly', emoji: '🗓️', screen: monthlyScreen },
-  { path: 'pipeline', label: 'Pipeline', emoji: '🤝', screen: pipelineScreen },
-  { path: 'ledger', label: 'Ledger', emoji: '📒', screen: ledgerScreen },
-  { path: 'health', label: 'Health', emoji: '🩺', screen: () => healthScreen() },
-  { path: 'data', label: 'Data', emoji: '💾', screen: dataScreen },
-  { path: 'report', label: 'Export PDF', emoji: '📄', screen: reportScreen },
-  { path: 'metric', label: 'Figure', emoji: '🔎', screen: metricScreen },
+const ROUTES: { path: string; label: string; screen: (rerender: () => void, param: string) => HTMLElement | Promise<HTMLElement> }[] = [
+  { path: 'home', label: 'Snapshot', screen: () => homeScreen() },
+  { path: 'statements', label: 'Statements', screen: statementsScreen },
+  { path: 'custom', label: 'My statements', screen: customScreen },
+  { path: 'ytd', label: 'Year to date', screen: ytdScreen },
+  { path: 'outlook', label: 'Outlook', screen: outlookScreen },
+  { path: 'monthly', label: 'Monthly', screen: monthlyScreen },
+  { path: 'pipeline', label: 'Pipeline', screen: pipelineScreen },
+  { path: 'ledger', label: 'Ledger', screen: ledgerScreen },
+  { path: 'health', label: 'Health', screen: () => healthScreen() },
+  { path: 'data', label: 'Data', screen: dataScreen },
+  { path: 'report', label: 'Export PDF', screen: reportScreen },
+  { path: 'metric', label: 'Figure', screen: metricScreen },
 ];
 
 /** Sections in the menu (the PDF report and single figures are opened from the top bar). */
@@ -39,8 +39,6 @@ const MENU = ROUTES.filter((r) => r.path !== 'report' && r.path !== 'metric');
 /** Pages that are never locked by the Edit switch: they hold settings, not figures. */
 const ALWAYS_OPEN = new Set(['data', 'report', 'metric', 'custom']);
 
-const HAS_EMOJI = /\p{Extended_Pictographic}/u;
-
 const root = document.getElementById('app')!;
 
 /** "#/metric/revenue" → path "metric", param "revenue". Unknown pages open the snapshot. */
@@ -48,6 +46,32 @@ function currentRoute(): { path: string; param: string } {
   const [path = '', ...rest] = location.hash.replace(/^#\/?/, '').split('/');
   const param = decodeURIComponent(rest.join('/'));
   return ROUTES.some((r) => r.path === path) ? { path, param } : { path: 'home', param: '' };
+}
+
+/** Where the menu highlight was last drawn, so the next one can slide from there. */
+let pill: { x: number; y: number; w: number; h: number } | null = null;
+
+/** Draws the yellow highlight behind the current section and slides it from the previous one. */
+function slidePill(nav: HTMLElement): void {
+  const links = nav.querySelector<HTMLElement>('.nav-links');
+  if (!links) return;
+  const indicator = h('span', { class: 'nav-indicator still', 'aria-hidden': 'true' });
+  links.prepend(indicator);
+  const active = links.querySelector<HTMLElement>('a.active');
+  const target = active ? { x: active.offsetLeft, y: active.offsetTop, w: active.offsetWidth, h: active.offsetHeight } : null;
+  const put = (r: typeof pill) => {
+    if (!r) return;
+    indicator.style.transform = `translate(${r.x}px, ${r.y}px)`;
+    indicator.style.width = `${r.w}px`;
+    indicator.style.height = `${r.h}px`;
+  };
+  put(pill ?? target);
+  indicator.style.opacity = pill || target ? '1' : '0';
+  void indicator.offsetWidth; // start from the old place before moving
+  indicator.classList.remove('still');
+  if (target) put(target);
+  else indicator.style.opacity = '0'; // pages outside the menu (a figure, the PDF) have no highlight
+  pill = target ?? pill;
 }
 
 function toggleEditing(button: HTMLElement): void {
@@ -77,17 +101,14 @@ async function render(): Promise<void> {
     console.error(e);
     content = h('section', { class: 'page' }, h('h1', null, 'Something went wrong'), h('p', { class: 'pre' }, (e as Error).message));
   }
-  // Each page title gets its section's emoji, unless it already has one.
-  const title = content.querySelector('.page-header h1');
-  if (title && !HAS_EMOJI.test(title.textContent ?? '')) title.prepend(h('span', { class: 'h1-emoji', 'aria-hidden': 'true' }, route.emoji));
 
   const masthead = h('header', { class: 'masthead' },
     h('a', { class: 'logo-sticker', href: '#/home', title: 'Back to the snapshot' }, h('img', { src: logoUrl, alt: 'Castomize', width: 207, height: 30 })),
     h('span', { class: 'app-name' }, 'Books'),
     searchBox(),
     h('div', { class: 'masthead-end' },
-      h('span', { class: 'local-badge', title: 'Your data is stored only in this browser and never sent anywhere.' }, '🔒 Only on this computer'),
-      h('a', { class: `button small ${path === 'report' ? 'primary' : ''}`, href: '#/report' }, '📄 Export PDF')));
+      h('span', { class: 'local-badge', title: 'Your data is stored only in this browser and never sent anywhere.' }, 'Only on this computer'),
+      h('a', { class: `button small ${path === 'report' ? 'primary' : ''}`, href: '#/report' }, 'Export PDF')));
 
   const editSwitch = h('button', {
     class: `switch ${app.editing ? 'on' : ''}`, role: 'switch', 'aria-checked': String(app.editing),
@@ -102,16 +123,35 @@ async function render(): Promise<void> {
       app.dirty ? h('span', { class: 'unsaved', title: 'You have unsaved changes' }, '● Unsaved changes') : null,
       editSwitch),
     app.editing ? h('div', { class: 'edit-band', role: 'status' },
-      h('div', { class: 'edit-band-inner' }, '✏️ Edit mode: click a figure to change it. Costs are negative numbers. Every change is kept in History, on the Data page.')) : null);
+      h('div', { class: 'edit-band-inner' }, 'Edit mode: click a figure to change it. Costs are negative numbers. Every change is kept in History, on the Data page.')) : null);
 
-  // A short glide only when you arrive on another section, not when the same page refreshes after an edit.
+  // Moving to another section: the yellow highlight slides along the menu, and the page
+  // slides in from the side the section sits on (right = further along the menu).
   const arriving = pageKey !== root.dataset.lastPath;
-  const main = h('main', { class: arriving ? 'page-enter' : '' }, content);
+  const firstPaint = !root.dataset.lastPath;
+  const from = MENU.findIndex((r) => r.path === root.dataset.lastPath?.split('/')[0]);
+  const to = MENU.findIndex((r) => r.path === path);
+  const dir = from !== -1 && to !== -1 && to < from ? 'back' : 'forward';
+  const main = h('main', null, content);
   if (!app.editing && !ALWAYS_OPEN.has(path)) lockEdits(main);
-  clear(root);
-  root.append(masthead, nav, main, h('footer', { class: 'footer' }, 'Books keeps your figures in this browser only. Download a backup in Data.'));
-  document.documentElement.style.setProperty('--nav-h', `${nav.offsetHeight}px`);
-  nav.querySelector('a.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const footer = h('footer', { class: 'footer' }, 'Books keeps your figures in this browser only. Download a backup in Data.');
+
+  const swap = () => {
+    clear(root);
+    root.append(masthead, nav, main, footer);
+    document.documentElement.style.setProperty('--nav-h', `${nav.offsetHeight}px`);
+    slidePill(nav);
+    nav.querySelector('a.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (arriving && !firstPaint && !calm && document.startViewTransition) {
+    // Where the browser can, the old page slides out while the new one slides in.
+    document.documentElement.dataset.dir = dir;
+    document.startViewTransition(swap);
+  } else {
+    if (arriving && !firstPaint) main.classList.add('page-enter', dir === 'back' ? 'from-left' : 'from-right');
+    swap();
+  }
   if (!arriving) {
     window.scrollTo(0, scrollY);
     if (focusKey) {

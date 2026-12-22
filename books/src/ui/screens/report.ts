@@ -27,7 +27,6 @@ type SectionId = 'cover' | 'snapshot' | 'income' | 'balance' | 'cashflow' | 'cus
 interface Section {
   id: SectionId;
   label: string;
-  emoji: string;
   needs: 'historical' | 'pack' | 'any';
   onByDefault: boolean;
   /** Wide tables print on landscape pages. */
@@ -35,18 +34,18 @@ interface Section {
 }
 
 const SECTIONS: Section[] = [
-  { id: 'cover', label: 'Cover page with contents', emoji: '📒', needs: 'any', onByDefault: true },
-  { id: 'snapshot', label: 'Investor snapshot', emoji: '📊', needs: 'pack', onByDefault: true },
-  { id: 'income', label: 'Income statement', emoji: '📚', needs: 'historical', onByDefault: true },
-  { id: 'balance', label: 'Balance sheet', emoji: '📚', needs: 'historical', onByDefault: true },
-  { id: 'cashflow', label: 'Cash flow statement', emoji: '📚', needs: 'historical', onByDefault: true },
-  { id: 'custom', label: 'My statements', emoji: '🧩', needs: 'any', onByDefault: true },
-  { id: 'ytd', label: 'Year to date', emoji: '📅', needs: 'pack', onByDefault: true },
-  { id: 'outlook', label: 'Outlook for next quarter', emoji: '🔭', needs: 'pack', onByDefault: true, wide: true },
-  { id: 'monthly', label: 'Monthly tracker', emoji: '🗓️', needs: 'pack', onByDefault: false, wide: true },
-  { id: 'pipeline', label: 'Sales pipeline', emoji: '🤝', needs: 'pack', onByDefault: true, wide: true },
-  { id: 'flags', label: 'Flags raised in the workbook', emoji: '🚩', needs: 'historical', onByDefault: false },
-  { id: 'health', label: 'Health check', emoji: '🩺', needs: 'any', onByDefault: false },
+  { id: 'cover', label: 'Cover page with contents', needs: 'any', onByDefault: true },
+  { id: 'snapshot', label: 'Investor snapshot', needs: 'pack', onByDefault: true },
+  { id: 'income', label: 'Income statement', needs: 'historical', onByDefault: true },
+  { id: 'balance', label: 'Balance sheet', needs: 'historical', onByDefault: true },
+  { id: 'cashflow', label: 'Cash flow statement', needs: 'historical', onByDefault: true },
+  { id: 'custom', label: 'My statements', needs: 'any', onByDefault: true },
+  { id: 'ytd', label: 'Year to date', needs: 'pack', onByDefault: true },
+  { id: 'outlook', label: 'Outlook for next quarter', needs: 'pack', onByDefault: true, wide: true },
+  { id: 'monthly', label: 'Monthly tracker', needs: 'pack', onByDefault: false, wide: true },
+  { id: 'pipeline', label: 'Sales pipeline', needs: 'pack', onByDefault: true, wide: true },
+  { id: 'flags', label: 'Flags raised in the workbook', needs: 'historical', onByDefault: false },
+  { id: 'health', label: 'Health check', needs: 'any', onByDefault: false },
 ];
 
 interface Options { title: string; sections: SectionId[] }
@@ -93,7 +92,7 @@ function reuse(el: HTMLElement): HTMLElement {
 
 function sheet(s: Section, ...content: Child[]): HTMLElement {
   return h('article', { class: `sheet ${s.wide ? 'wide' : ''}` },
-    h('header', { class: 'sheet-head' }, h('h1', null, h('span', { class: 'h1-emoji', 'aria-hidden': 'true' }, s.emoji), s.label)),
+    h('header', { class: 'sheet-head' }, h('h1', null, s.label)),
     ...content);
 }
 
@@ -101,7 +100,7 @@ function statementSheet(s: Section, which: StatementTab): HTMLElement {
   const set = app.state.historical!;
   const table = statementTable(statementRows(set, which), mainPeriods(set), app.state.settings.tableDecimals);
   const flagged = table.querySelector('.differs');
-  return sheet(s, table, flagged ? note('⚠ marks a total that differs from the one written in the company’s workbook.', 'warn') : null);
+  return sheet(s, table, flagged ? note('A figure marked ! is a total that differs from the one written in the company’s workbook.', 'warn') : null);
 }
 
 function coverSheet(o: Options, chosen: Section[]): HTMLElement {
@@ -198,7 +197,7 @@ export function reportScreen(rerender: () => void): HTMLElement {
       }),
       h('span', null, s.label)))),
     h('div', { class: 'actions' },
-      h('button', { class: 'button primary', onclick: download, disabled: chosen.length === 0 }, '📄 Download PDF'),
+      h('button', { class: 'button primary', onclick: download, disabled: chosen.length === 0 }, 'Download PDF'),
       h('button', { class: 'button small ghost', onclick: () => update({ sections: choices.map((s) => s.id) }) }, 'Select all'),
       h('button', { class: 'button small ghost', onclick: () => update({ sections: [] }) }, 'Clear')),
     note('Download PDF opens your browser’s print window. Choose “Save as PDF” as the destination. Statements print upright; wide tables print sideways.'));
@@ -219,7 +218,7 @@ export function reportScreen(rerender: () => void): HTMLElement {
     sheets.length ? sheets : h('p', { class: 'muted center' }, 'Tick at least one section to see the preview.'));
 
   const screen = page('Export PDF',
-    h('button', { class: 'button primary', onclick: download, disabled: chosen.length === 0 }, '📄 Download PDF'),
+    h('button', { class: 'button primary', onclick: download, disabled: chosen.length === 0 }, 'Download PDF'),
     options,
     h('h2', { class: 'preview-title' }, 'Preview'),
     doc);

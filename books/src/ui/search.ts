@@ -81,7 +81,7 @@ export function searchBox(): HTMLElement {
   });
 
   return h('div', { class: 'search', role: 'search' },
-    h('span', { class: 'search-icon', 'aria-hidden': 'true' }, '🔎'),
+    h('span', { class: 'search-icon', 'aria-hidden': 'true' }),
     input,
     h('kbd', { class: 'search-key', 'aria-hidden': 'true', title: 'Press / to search' }, '/'),
     list);

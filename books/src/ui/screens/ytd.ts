@@ -33,7 +33,7 @@ export function ytdScreen(rerender: () => void = () => undefined): HTMLElement {
   const pal = palette();
 
   // With the Edit switch on: every imported year-to-date figure, one box per line.
-  const editCard = app.editing ? card('✏️ Year-to-date figures by line',
+  const editCard = app.editing ? card('Year-to-date figures by line',
     note('Income is positive, costs are negative. Press Enter or click elsewhere to save; every total on this page follows.'),
     table([
       { label: 'Line', value: (l: typeof pack.lines[number]) => l.label },

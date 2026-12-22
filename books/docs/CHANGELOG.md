@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 · calmer look, clearer navigation
+
+- No more emojis: page titles, buttons, notes and the loading screen are plain; the search and add boxes have drawn icons; notes use small "i" and "!" badges; the browser tab icon is a drawn "B".
+- The yellow highlight in the menu slides from the section you leave to the one you open.
+- Pages slide in from the side of the menu they sit on: further right in the menu, the page comes from the right; going back, from the left. Where the browser supports it, the old page slides out at the same time. Motion is off for people who ask their device for less.
+
 ## 0.5.0 · my statements
 
 - **My statements** in the menu: build your own statement from any figure, side by side, period by period, with a small chart per figure. Start from a ready-made one (Investor summary, Profitability, Cash, Costs) or an empty one; add figures by typing, move them up or down, remove them, rename the statement, keep as many as you like. Saved in this browser with the rest of the books (and in backups).

@@ -12,7 +12,7 @@ export type StatementTab = 'is' | 'bs' | 'cf';
 let showAll = false;
 let tab: StatementTab = 'is';
 
-/** One calculated row: the figures the app adds up, with ⚠ where the workbook shows something else. */
+/** One calculated row: the figures the app adds up, marked ! where the workbook shows something else. */
 function rowView(r: Row, periods: HistPeriod[], decimals: number, extraClass = ''): HTMLElement {
   if (r.kind === 'heading') return h('tr', { class: 'row-heading' }, h('td', { colspan: periods.length + 1 }, r.label));
   return h('tr', { class: `row-${r.kind} ${extraClass}` },
@@ -22,7 +22,7 @@ function rowView(r: Row, periods: HistPeriod[], decimals: number, extraClass = '
       const stated = r.stated?.[p.id];
       const differs = v && stated != null && !v.equals(Money.of(stated));
       return h('td', { class: `num ${v?.isNegative() ? 'neg' : ''} ${differs ? 'differs' : ''}`, title: differs ? `The workbook shows ${fmtMoney(Money.of(stated!))}` : undefined },
-        fmtNum(v, decimals), differs ? ' ⚠' : '');
+        fmtNum(v, decimals), differs ? h('span', { class: 'diff-mark', 'aria-label': 'differs from the workbook' }, '!') : '');
     }));
 }
 
@@ -101,7 +101,7 @@ export function statementsScreen(rerender: () => void): HTMLElement {
       ? 'Each line of the detailed P&L has its own box. The bold rows are totals and add up by themselves.'
       : 'Type in the boxes; totals add up by themselves. Press Enter or click elsewhere to save.'
     : tab === 'is'
-      ? 'Rebuilt from every line of the detailed P&L, then compared with the workbook. A ⚠ marks a figure that differs.'
+      ? 'Rebuilt from every line of the detailed P&L, then compared with the workbook. A figure marked ! differs.'
       : tab === 'bs'
         ? 'Totals are added up again from the lines. Assets must equal liabilities + equity.'
         : 'Rebuilt from the movements. The last two rows must match.';

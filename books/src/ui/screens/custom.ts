@@ -226,7 +226,7 @@ export function customScreen(rerender: () => void): HTMLElement {
           void update(() => { app.state.customViews = views.filter((v) => v.id !== view.id); currentId = null; });
         },
       }, 'Delete this statement')),
-    h('div', { class: 'add-box' }, h('span', { class: 'search-icon', 'aria-hidden': 'true' }, '➕'), addInput),
+    h('div', { class: 'add-box' }, h('span', { class: 'plus-icon', 'aria-hidden': 'true' }), addInput),
     results,
     settings);
 
@@ -238,7 +238,7 @@ export function customScreen(rerender: () => void): HTMLElement {
     : [note('This statement is empty. Add a figure with the box above.')];
 
   return page('My statements',
-    h('a', { class: 'button small', href: '#/report' }, '📄 Put in the PDF'),
+    h('a', { class: 'button small', href: '#/report' }, 'Put in the PDF'),
     tabs,
     builder,
     ...body);
