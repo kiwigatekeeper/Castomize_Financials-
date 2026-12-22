@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 · search bar
+
+- **Search bar** at the top (press / to jump into it). Type part of a figure's name or an everyday word ("sales", "bank", "burn"); the best matches appear with their latest figure. Arrows and Enter, or a click, open the figure.
+- **One page per figure**: the latest value, the per-month comparison with the previous period, the projection or target, a chart over time (filed accounts, actuals, projection, each in its own colour), every value in a table with a link to its page, a plain explanation, and related figures.
+- Key figures are followed across sources: revenue, grants, gross profit and margin, profit, cash, burn and runway link the filed accounts to this year and the projection. Every statement line, P&L line, line of this year, cost category, KPI and the pipeline can be searched too.
+- Months not closed yet are marked "(open)" so a partial month is never read as a full one.
+
 ## 0.3.0 · edit switch and investor PDF
 
 - **Edit figures switch** in the menu. Off when the app opens: every figure is read-only and edit buttons are hidden, so nothing changes by accident. On: a striped band says so, and figures can be changed on screen.
