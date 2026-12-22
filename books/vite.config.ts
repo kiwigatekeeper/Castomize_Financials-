@@ -3,8 +3,9 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 
 /**
  * Privacy guard for the published site.
- * connect-src 'none' means the page cannot send anything anywhere: no fetch, no XHR,
- * no websockets. Your figures stay in your browser, even on a public URL.
+ * connect-src allows one address only: the Claude API, used when you press
+ * "Send to Claude" on a PDF or photo. The page cannot send anything anywhere
+ * else: no other fetch, no XHR, no websockets. Your figures stay in your browser.
  * Only added to the production build, because the dev server needs a websocket.
  */
 function privacyGuard(): Plugin {
@@ -14,7 +15,7 @@ function privacyGuard(): Plugin {
     "style-src 'unsafe-inline'",
     'img-src data: blob:',
     'font-src data:',
-    "connect-src 'none'",
+    'connect-src https://api.anthropic.com',
     "worker-src 'none'",
     "object-src 'none'",
     "base-uri 'none'",

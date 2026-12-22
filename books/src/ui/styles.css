@@ -541,6 +541,23 @@ a.pill:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow-s); }
 .file-kind { align-self: flex-start; font-size: .75rem; font-weight: 600; padding: .05rem .55rem; border: 2px solid var(--ink); border-radius: 999px; background: var(--blue); }
 .filter-input { flex: 1; min-width: min(100%, 18rem); border-radius: 999px; padding: .45rem .9rem; }
 
+/* ---------- Read it with Claude ---------- */
+.claude-key { display: flex; flex-direction: column; gap: 1rem; }
+.key-form { display: flex; align-items: flex-end; gap: .8rem; flex-wrap: wrap; }
+.key-form label { display: flex; flex-direction: column; gap: .35rem; font-weight: 600; flex: 1; min-width: min(100%, 20rem); }
+.key-input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
+.key-status { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; font-weight: 600; }
+.key-status code { font-size: .9rem; background: #f4f4f4; border: 2px solid var(--ink); border-radius: 8px; padding: .05rem .45rem; }
+.key-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--green); border: 2px solid var(--ink); flex: none; }
+.key-facts { margin: 0; padding-left: 1.1rem; color: #444; display: grid; gap: .3rem; }
+.key-facts a { color: var(--ink); font-weight: 600; }
+.claude-file { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin: 0 0 1rem; font-size: 1.05rem; }
+.claude-file .file-kind { align-self: center; background: var(--pink); }
+.claude-reading { display: flex; align-items: center; gap: 1rem; padding: 1.1rem 1.2rem; margin: 0 0 1rem; background: var(--yellow); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 4px 4px 0 var(--ink); }
+.claude-reading .boot-spinner { flex: none; }
+.claude-progress { margin: .25rem 0 0; color: #333; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .claude-reading .boot-spinner { animation-duration: 3s; } }
+
 /* ---------- My statements ---------- */
 .lead { font-size: 1.08rem; max-width: 70ch; margin: 0 0 1.4rem; }
 .template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.4rem; margin-bottom: 1.7rem; }

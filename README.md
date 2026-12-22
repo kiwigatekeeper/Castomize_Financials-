@@ -10,7 +10,7 @@ Books reads your Excel workbooks (financial statements, year-to-date figures, pr
 
 1. **GitHub only ever gets the code.** Spreadsheets, backups and anything in `private/` are ignored by Git. A check on GitHub also refuses any push that contains one.
 2. **Your figures live only in your browser** (IndexedDB, on this computer). They are never uploaded.
-3. **The built site cannot send anything anywhere.** Its security policy (`connect-src 'none'`) blocks every network request. Someone opening the site on another computer sees an empty app, not your numbers.
+3. **The built site can reach one address only: the Claude API.** Its security policy (`connect-src https://api.anthropic.com`) blocks every other request. Nothing goes there unless you add your own API key and press *Send to Claude* on a PDF or photo; then that one file is sent to be read. Your figures, backups and other files are never sent. Someone opening the site on another computer sees an empty app, not your numbers.
 
 > Because data stays in one browser, **use Data → Download backup** regularly, and keep that file somewhere private.
 

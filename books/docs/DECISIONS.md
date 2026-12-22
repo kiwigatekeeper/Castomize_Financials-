@@ -5,7 +5,7 @@ Short records of choices that shape the app. Newest last.
 ## 001 · Local-first: GitHub holds code, never data
 Company figures are confidential, and GitHub Pages is free only for public repositories. So data is loaded into the browser and stored in IndexedDB on the user's computer. Git ignores spreadsheets, CSVs, PDFs, backups and `private/`, and CI fails if one is committed. **Trade-off:** data lives in one browser, so backups (Data → Download backup) are essential.
 
-## 002 · The built page cannot make network requests
+## 002 · The built page cannot make network requests (changed by 011)
 The production build adds a Content-Security-Policy with `connect-src 'none'`. Even on a public URL the app cannot send figures anywhere. **Trade-off:** live features (bank feeds, Claude reading documents, exchange rates) cannot run in this build. They need a different hosting choice (see ROADMAP).
 
 ## 003 · One self-contained HTML file
@@ -31,3 +31,6 @@ IndexedDB can be edited with browser dev tools. Each journal carries a SHA-256 c
 
 ## 010 · Edits are drafts until "Save version"
 Assumption changes are applied live but saved only on request, each save with a snapshot in History. Any version can be restored.
+
+## 011 · One exception to 002: reading PDFs and photos with Claude
+PDFs and photos (statements, receipts, bills, other P&Ls) cannot be read reliably in the browser, so the person can add their own Claude API key and send one chosen file to the Claude API, which returns it as a table. The security policy now allows `connect-src https://api.anthropic.com` and nothing else. The key stays in the browser's local storage, outside the books, so it is never in a backup, never in the repository and only ever sent to that address. Nothing is sent until the person presses *Send to Claude* on a file; the figures already in Books never leave the browser. The answer goes through the same check page as any spreadsheet, with a warning to compare it with the original. **Trade-off:** the chosen file is processed by Anthropic, and each read is billed to the person's API account (the use is shown after each read and logged in History). Like the figures in IndexedDB, the key can be read by any page served from the same origin, so only Books should be published at that address.

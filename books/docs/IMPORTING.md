@@ -46,6 +46,17 @@ Bank and card statements, another company's P&L, budgets, lists of invoices or e
 2. **You check.** Every guess can be changed (sheet, heading row, kind of file, role of each column, day-first dates, currency). The preview shows exactly what will be kept, with totals and the number of rows left out.
 3. **It remembers.** With "Remember this layout" ticked, the next file with the same headings is read the same way, and a statement from the same account is added to the same imported file. Lines already there (same date, amount and description) are skipped, so overlapping statements never count twice.
 
-What is understood: dates like 2026-10-01, 01/10/2026 (day first unless a date proves otherwise), 1 Oct 2026, 01-Oct-26, Oct 1, 2026 and Excel dates; amounts like 1,234.56, (1,234.56), −1234.56, 1.234,56, S$ 1,234.56, 1,234.56 DR; CSV separated by commas, semicolons or tabs. Not read: PDFs, photos and the old .xls format (save as .xlsx or CSV).
+What is understood: dates like 2026-10-01, 01/10/2026 (day first unless a date proves otherwise), 1 Oct 2026, 01-Oct-26, Oct 1, 2026 and Excel dates; amounts like 1,234.56, (1,234.56), −1234.56, 1.234,56, S$ 1,234.56, 1,234.56 DR; CSV separated by commas, semicolons or tabs. Not read in the browser: PDFs and photos (see the next section) and the old .xls format (save as .xlsx or CSV).
 
 Imported files stay in the browser like everything else. Each one becomes figures of its own (money in, money out, net cash flow, balance and categories by month, or each line of a table), which the search bar, My statements and the PDF report all use. Amounts keep the file's currency; nothing is converted.
+
+## 4. PDFs and photos, read by Claude
+
+Statements, receipts, bills, invoices and P&Ls that only exist as a PDF or a picture (JPEG, PNG, WebP or GIF; HEIC photos must be exported as JPEG first).
+
+1. **Add your Claude API key once**, under Data & settings or on Import a file. It is kept in this browser only (not in backups, not on GitHub) and sent only to the Claude API.
+2. **Drop the file and press *Send to Claude*.** Only that file is sent. Large photos are scaled down first. A PDF can be up to 30 MB; a very long statement is better split by month.
+3. **Claude returns a table**: a list of dated amounts (date, description, category, money in, money out, balance; a receipt or bill is one line) or a table of figures by period. It is asked to copy figures exactly, never to estimate them, and to say in a note what it left out or could not read.
+4. **You check it** on the usual page, with a warning to compare it with the original, then import it like any spreadsheet. A statement of an account you already imported (same name) is offered as an addition to it, duplicates skipped.
+
+After each read, the tokens used and the cost at list price are shown and kept in History. The request uses API version 2026-10-21 and JSON structured outputs; see `src/import/claude.ts`.

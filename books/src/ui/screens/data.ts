@@ -4,6 +4,8 @@ import { app, boot, persist } from '../app';
 import { card, page } from '../components';
 import { confirmTyped, download, h, toast } from '../dom';
 import { takeFiles } from '../importing';
+import { claudeKeyCard } from '../claude-key';
+import { forgetClaudeKey } from '../../store/claude-settings';
 
 /** The two workbooks are imported straight away; any other file goes to "Import a file" to be checked. */
 async function importFiles(files: FileList | File[], rerender: () => void): Promise<void> {
@@ -13,12 +15,12 @@ async function importFiles(files: FileList | File[], rerender: () => void): Prom
 
 export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
   const input = h('input', {
-    type: 'file', accept: '.xlsx,.xlsm,.csv,.txt,.tsv', multiple: true, class: 'visually-hidden', id: 'file-input',
+    type: 'file', accept: '.xlsx,.xlsm,.csv,.txt,.tsv,.pdf,.png,.jpg,.jpeg,.webp,.gif', multiple: true, class: 'visually-hidden', id: 'file-input',
     onchange: (e: Event) => { const t = e.target as HTMLInputElement; if (t.files) void importFiles(t.files, rerender); },
   });
   const drop = h('label', { class: 'drop', for: 'file-input' },
     h('strong', null, 'Drop your files here, or click to choose'),
-    h('span', null, 'Financial statements and the YTD / projections workbook. They are read inside this browser and never uploaded.'),
+    h('span', null, 'Financial statements and the YTD / projections workbook are read inside this browser and never uploaded. Any other file goes to Import a file.'),
     input);
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
@@ -129,14 +131,16 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
         }, 'Download backup'),
         h('label', { class: 'button', for: 'backup-input' }, 'Restore from backup…', backupInput))),
     settings,
+    claudeKeyCard(rerender),
     history,
     card('Danger zone',
-      h('p', null, 'Erase every figure, journal and setting from this browser. Download a backup first.'),
+      h('p', null, 'Erase every figure, journal and setting from this browser, and forget the Claude API key. Download a backup first.'),
       h('button', {
         class: 'button danger',
         onclick: async () => {
           if (!confirmTyped('This erases everything stored in this browser.', 'DELETE')) return;
           await wipeEverything();
+          forgetClaudeKey();
           await boot();
           toast('Everything erased');
           rerender();

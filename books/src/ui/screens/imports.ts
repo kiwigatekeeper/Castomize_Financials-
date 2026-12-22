@@ -8,11 +8,15 @@ import { app, persist } from '../app';
 import { card, chart, emptyState, kpi, note, page, palette, toNumber } from '../components';
 import { fmtMetric } from './metric';
 import { clear, h, toast } from '../dom';
-import { commit, queue, reguess, takeFiles, type Pending } from '../importing';
+import { claudeQueue, commit, queue, reguess, sendToClaude, takeFiles, type ClaudeJob, type Pending } from '../importing';
+import { CLAUDE_TYPES, costText, modelLabel } from '../../import/claude';
+import { claudeSettings, maskKey } from '../../store/claude-settings';
+import { claudeKeyCard } from '../claude-key';
 
 /**
- * "Import a file": bring in any Excel or CSV file. The app guesses how it is
- * laid out, shows exactly what it will read, and keeps it only once confirmed.
+ * "Import a file": bring in any Excel or CSV file, or a PDF or photo read by
+ * Claude. The app guesses how it is laid out, shows exactly what it will read,
+ * and keeps it only once confirmed.
  */
 
 const ROLE_LABELS: [ColumnRole, string][] = [
@@ -29,12 +33,12 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function dropZone(rerender: () => void): HTMLElement {
   const input = h('input', {
-    type: 'file', accept: '.xlsx,.xlsm,.csv,.txt,.tsv', multiple: true, class: 'visually-hidden', id: 'any-file-input',
+    type: 'file', accept: `.xlsx,.xlsm,.csv,.txt,.tsv,${Object.keys(CLAUDE_TYPES).map((x) => `.${x}`).join(',')}`, multiple: true, class: 'visually-hidden', id: 'any-file-input',
     onchange: async (e: Event) => { const f = (e.target as HTMLInputElement).files; if (f) { await takeFiles(f); rerender(); } },
   });
   const drop = h('label', { class: 'drop', for: 'any-file-input' },
-    h('strong', null, 'Drop an Excel or CSV file here, or click to choose'),
-    h('span', null, 'Bank and card statements, other P&Ls, budgets, lists of invoices or expenses. Nothing is kept until you have checked how it is read.'),
+    h('strong', null, 'Drop an Excel, CSV, PDF or photo here, or click to choose'),
+    h('span', null, 'Bank and card statements, receipts and bills, other P&Ls, budgets, lists of invoices or expenses. Nothing is kept until you have checked how it is read.'),
     input);
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
@@ -47,6 +51,14 @@ function dropZone(rerender: () => void): HTMLElement {
 }
 
 // ---------- checking a new file ----------
+
+function readByNote(p: Pending): HTMLElement {
+  const r = p.readBy!;
+  const cost = costText(r.model, r.inputTokens, r.outputTokens);
+  return h('div', { class: 'stack' },
+    note(`Read by ${modelLabel(r.model)}: ${r.inputTokens.toLocaleString('en')} tokens in, ${r.outputTokens.toLocaleString('en')} out${cost ? `, ${cost}` : ''}. Compare the lines below with the original before importing: Claude can misread a figure.`, 'warn'),
+    r.notes ? note(`Claude's note: ${r.notes}`) : null);
+}
 
 function rawPreview(p: Pending, grid: Grid, headerCells: HTMLElement[]): HTMLElement {
   const width = Math.max(...grid.rows.slice(p.headerRow, p.headerRow + 12).map((r) => r.length), 1);
@@ -155,7 +167,7 @@ function wizard(p: Pending, rerender: () => void): HTMLElement {
         h('select', { onchange: (e: Event) => { p.target = (e.target as HTMLSelectElement).value; } },
           h('option', { value: 'new', selected: p.target === 'new' }, 'A new imported file'),
           lists.map((d) => h('option', { value: d.id, selected: p.target === d.id }, `“${d.name}” (lines already there are skipped)`)))) : null),
-    h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: p.remember, onchange: (e: Event) => { p.remember = (e.target as HTMLInputElement).checked; } }), ' Remember this layout, so the next file like it is read the same way'),
+    p.readBy ? null : h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: p.remember, onchange: (e: Event) => { p.remember = (e.target as HTMLInputElement).checked; } }), ' Remember this layout, so the next file like it is read the same way'),
     h('div', { class: 'actions' },
       h('button', {
         class: 'button primary', disabled: count === 0,
@@ -171,11 +183,59 @@ function wizard(p: Pending, rerender: () => void): HTMLElement {
   return page(`Check how the file is read`, null,
     h('div', { class: 'card' },
       h('h2', null, p.fileName),
-      p.recognised ? note(`Recognised: same headings as “${p.recognised.name}”, read the same way as last time. Check the preview, then import.`) : note('The columns below are a guess. Change any choice that is wrong; the preview follows straight away.'),
+      p.readBy ? readByNote(p) : p.recognised ? note(`Recognised: same headings as “${p.recognised.name}”, read the same way as last time. Check the preview, then import.`) : note('The columns below are a guess. Change any choice that is wrong; the preview follows straight away.'),
       controls,
       rawPreview(p, grid, headerCells)),
     result,
     keep);
+}
+
+// ---------- a PDF or photo for Claude ----------
+
+const sizeText = (bytes: number) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+const kindText = (f: File) => (f.name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'Picture');
+
+function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
+  const s = claudeSettings();
+  const more = claudeQueue.length > 1 ? h('span', { class: 'muted' }, `Then ${claudeQueue.length - 1} more file${claudeQueue.length > 2 ? 's' : ''} to read.`) : null;
+  const fileLine = h('p', { class: 'claude-file' }, h('span', { class: 'file-kind' }, kindText(job.file)), h('strong', null, job.file.name), h('span', { class: 'muted' }, sizeText(job.file.size)));
+  const remove = () => { job.abort?.abort(); claudeQueue.splice(claudeQueue.indexOf(job), 1); rerender(); };
+
+  if (!s.key) {
+    return page('Read it with Claude', null,
+      card(null, fileLine, note('This file is a PDF or a picture. Books reads those with Claude, using your own API key. Add the key once, below.'),
+        h('div', { class: 'actions' }, h('button', { class: 'button', onclick: remove }, 'Cancel'), more)),
+      claudeKeyCard(rerender));
+  }
+
+  if (job.status === 'reading') {
+    const status = h('p', { class: 'claude-progress', 'aria-live': 'polite' });
+    const tick = () => {
+      if (!status.isConnected && job.status !== 'reading') return;
+      const secs = Math.round((Date.now() - (job.startedAt ?? Date.now())) / 1000);
+      status.textContent = job.written
+        ? `Writing the table: ${job.written.toLocaleString('en')} characters so far (${secs} s)`
+        : `Reading the document (${secs} s). A long statement can take a minute or two.`;
+      if (job.status === 'reading') setTimeout(tick, 500);
+    };
+    tick();
+    return page('Read it with Claude', null,
+      card(null, fileLine,
+        h('div', { class: 'claude-reading' }, h('span', { class: 'boot-spinner', 'aria-hidden': 'true' }), h('div', null, h('strong', null, `${modelLabel(s.model)} is reading it`), status)),
+        h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => job.abort?.abort() }, 'Stop'), more)));
+  }
+
+  const send = () => { void sendToClaude(job, () => { if (location.hash.startsWith('#/imports')) rerender(); }); };
+  return page('Read it with Claude', null,
+    card(null, fileLine,
+      job.status === 'failed' ? note(job.error ?? 'Claude could not read this file.', 'warn') : null,
+      h('p', null, `${modelLabel(s.model)} will read it and turn it into a table. You then check every line before anything is kept.`),
+      note('Only this file is sent to Anthropic to be read, with your key. Nothing else leaves this browser: not your figures, not your other files.'),
+      h('div', { class: 'actions' },
+        h('button', { class: 'button primary', onclick: send }, job.status === 'failed' ? 'Try again' : 'Send to Claude'),
+        h('button', { class: 'button', onclick: remove }, job.status === 'failed' ? 'Remove this file' : 'Cancel'),
+        h('a', { class: 'button ghost', href: '#/data' }, 'Change the model'),
+        more)));
 }
 
 // ---------- the list of imported files ----------
@@ -201,7 +261,10 @@ function overview(rerender: () => void): HTMLElement {
   return page('Import a file', null,
     card('Bring in any spreadsheet',
       dropZone(rerender),
-      h('p', { class: 'muted small-print' }, 'Excel (.xlsx) and CSV files are read here, in your browser. PDFs and photos are not read yet.')),
+      claudeSettings().key
+        ? h('p', { class: 'muted small-print' }, `Excel and CSV files are read here, in your browser. PDFs and photos are read by ${modelLabel(claudeSettings().model)} with your key (${maskKey(claudeSettings().key)}): only that file is sent, after you press Send to Claude. Change it under Data & settings.`)
+        : h('p', { class: 'muted small-print' }, 'Excel and CSV files are read here, in your browser. To read PDFs and photos, add a Claude API key below.')),
+    claudeSettings().key ? null : claudeKeyCard(rerender),
     ds.length ? card('Your imported files',
       h('ul', { class: 'file-list' }, ds.map((d) => h('li', null,
         h('div', { class: 'file-main' },
@@ -320,5 +383,7 @@ function datasetScreen(id: string, rerender: () => void): HTMLElement {
 export function importsScreen(rerender: () => void, param = ''): HTMLElement {
   if (param) return datasetScreen(param, rerender);
   const p = queue[0];
-  return p ? wizard(p, rerender) : overview(rerender);
+  if (p) return wizard(p, rerender);
+  const job = claudeQueue[0];
+  return job ? claudeScreen(job, rerender) : overview(rerender);
 }

@@ -162,7 +162,7 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
     h('span', { class: 'app-name' }, 'Books'),
     searchBox(),
     h('div', { class: 'masthead-end' },
-      h('span', { class: 'local-badge', title: 'Your data is stored only in this browser and never sent anywhere.' }, 'Only on this computer'),
+      h('span', { class: 'local-badge', title: 'Your figures are stored only in this browser. A PDF or photo is sent to Claude only when you press Send to Claude.' }, 'Only on this computer'),
       exportButton));
 
   const editSwitch = h('button', {

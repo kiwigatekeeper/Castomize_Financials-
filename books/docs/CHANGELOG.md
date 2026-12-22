@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 · read PDFs and photos with Claude
+
+- **Read it with Claude**: drop a PDF or a photo (bank or card statement, receipt, bill, invoice, another company's P&L) on Import a file. With your own Claude API key, press *Send to Claude*: that one file is read and comes back as a table, which goes through the usual check page before anything is kept.
+- The key is added under Data & settings or on Import a file. It stays in this browser: not in backups, not on GitHub, and sent only to the Claude API. *Forget key* removes it; *Erase all data* removes it too.
+- Choice of model (Sonnet 5.6 by default, Opus 5.6, Haiku 5.5). After each read, the tokens used and the cost at list price are shown, and kept in History.
+- Large phone photos are scaled down before sending; HEIC photos and old .xls files get a clear message.
+- Security policy: the page can now reach `https://api.anthropic.com` and nothing else (it could reach nothing before).
+
 ## 0.8.0 · import any Excel or CSV file
 
 - **Books → Import a file**: drop any Excel (.xlsx) or CSV file. The app guesses the layout (a list of dated amounts such as a bank statement, or a table of figures by period such as another P&L), shows exactly what it will read, and keeps it only once you confirm. Every guess can be changed column by column.
