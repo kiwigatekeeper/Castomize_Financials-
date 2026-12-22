@@ -167,6 +167,55 @@ export function buildMetrics(set: HistoricalSet | null, pack: ManagementPack | n
     points: [...ytdPoint(ctx, ctx.ytd?.totalCosts ?? null, true), ...monthPoints(ctx, costLines), ...projPoint(ctx, ctx.proj?.totalCosts ?? null, true)],
   });
 
+  // EBITDA. The statements have it; this year's management figures have no depreciation,
+  // interest or tax lines, so this year it is commercial revenue (plus grants) minus every cost.
+  const ebitdaThisYear = (s: Summary | null, withGrants: boolean) => (s ? s.commercialRevenue.plus(s.totalCosts).plus(withGrants ? s.grantRevenue : Money.zero()) : null);
+  const NO_DA = 'This year’s management figures have no depreciation, interest or tax lines, so this year it is commercial revenue minus every cost';
+  add({
+    id: 'ebitda', name: 'EBITDA (excl. grants)', group: KEY, unit: 'money', flow: true, href: STATEMENTS,
+    keywords: ['ebitda', 'core ebitda', 'operating profit', 'earnings'],
+    about: `Earnings before interest, tax, depreciation and amortisation, without grants: what the business itself earns or loses. Past years are the Core EBITDA line of the statements. ${NO_DA}.`,
+    points: [
+      ...statementPoints(ctx, isRow('core-ebitda-excl-grants'), true),
+      ...ytdPoint(ctx, ebitdaThisYear(ctx.ytd, false), true),
+      ...monthPoints(ctx, [...commercial, ...costLines]),
+      ...projPoint(ctx, ebitdaThisYear(ctx.proj, false), true),
+    ],
+  });
+  add({
+    id: 'ebitda-incl-grants', name: 'EBITDA (incl. grants)', group: KEY, unit: 'money', flow: true, href: STATEMENTS,
+    keywords: ['ebitda', 'reported ebitda'],
+    about: `EBITDA with government grants counted as income. Past years are the Reported EBITDA line of the statements. ${NO_DA}, plus grants.`,
+    points: [
+      ...statementPoints(ctx, isRow('reported-ebitda-incl-grants'), true),
+      ...ytdPoint(ctx, ebitdaThisYear(ctx.ytd, true), true),
+      ...monthPoints(ctx, [...commercial, ...grantLines, ...costLines]),
+      ...projPoint(ctx, ebitdaThisYear(ctx.proj, true), true),
+    ],
+  });
+  const cf = set ? cashFlow(set).rows : [];
+  const cfo = cf.find((r) => /^cash flow from operating/i.test(r.label));
+  const capex = set?.cashFlow.lines.find((l) => l.section === 'investing' && /capital expenditure|purchase of (p&e|property|plant|equipment)/i.test(l.label));
+  add({
+    id: 'operating-cash-flow', name: 'Operating cash flow', group: KEY, unit: 'money', flow: true, href: STATEMENTS,
+    keywords: ['cfo', 'cash from operations', 'operating cash'],
+    about: 'Cash that came in or went out from running the business during the year, from the filed cash flow statements. This year has no cash flow yet: the bank statement import will add it.',
+    points: statementPoints(ctx, cfo, true),
+  });
+  if (set && cfo && capex) {
+    add({
+      id: 'fcf', name: 'Free cash flow', group: KEY, unit: 'money', flow: true, href: STATEMENTS,
+      keywords: ['fcf', 'free cash', 'cash generation'],
+      about: `Operating cash flow minus the money spent on equipment ("${capex.label}"): the cash the business produced or used after investing in itself. Only the filed cash flow statements have it; this year needs a cash flow, which the bank statement import will add.`,
+      points: mainPeriods(set).flatMap((p) => {
+        const o = cfo.values[p.id];
+        if (!o) return [];
+        const c = dec(capex.values[p.id]) ?? new Dec(0);
+        return [{ period: p.label, months: p.months, value: o.amount.plus(c), basis: 'Filed accounts' as Basis, page: 'Statements', href: STATEMENTS }];
+      }),
+    });
+  }
+
   const cashPoints: MetricPoint[] = [];
   if (set && cashLine) {
     for (const p of mainPeriods(set)) {
@@ -243,7 +292,7 @@ export function buildMetrics(set: HistoricalSet | null, pack: ManagementPack | n
   }
 
   // --- Statement lines.
-  const linked = new Set(['revenue', 'government-grants', 'gross-profit', 'profit-loss-before-tax']);
+  const linked = new Set(['revenue', 'government-grants', 'gross-profit', 'profit-loss-before-tax', 'core-ebitda-excl-grants', 'reported-ebitda-incl-grants']);
   for (const r of is) {
     if (linked.has(r.id)) continue;
     add({
@@ -260,8 +309,8 @@ export function buildMetrics(set: HistoricalSet | null, pack: ManagementPack | n
       points: statementPoints(ctx, r, false).map((p) => ({ ...p, period: `End of ${p.period}` })),
     });
   }
-  for (const r of set ? cashFlow(set).rows : []) {
-    if (r.kind === 'heading') continue;
+  for (const r of cf) {
+    if (r.kind === 'heading' || r === cfo) continue;
     add({
       id: `cf-${r.id}`, name: r.label, group: 'Cash flow', unit: 'money', flow: true, href: STATEMENTS, keywords: ['cash flow'],
       about: 'A cash-flow figure: money that came in (positive) or went out (negative) during each year.',

@@ -17,6 +17,17 @@ export interface Settings {
   lockDate: string | null;
 }
 
+/** A statement someone built themselves: chosen figures shown side by side. */
+export interface CustomView {
+  id: string;
+  name: string;
+  metricIds: string[];
+  /** Amounts that add up over time shown as an average per month, so periods of different lengths compare. */
+  perMonth: boolean;
+  showMonths: boolean;
+  showProjection: boolean;
+}
+
 export interface SavedState {
   formatVersion: 1;
   settings: Settings;
@@ -25,6 +36,7 @@ export interface SavedState {
   packImported: ManagementPack | null; // exactly as imported, for "reset" and comparison
   chart: Account[];
   openingMapping: Record<string, string>; // balance-sheet line id -> account code
+  customViews: CustomView[];
 }
 
 export interface LogEntry {
@@ -46,6 +58,7 @@ export const emptyState = (): SavedState => ({
   packImported: null,
   chart: STARTER_CHART,
   openingMapping: {},
+  customViews: [],
 });
 
 const DB_NAME = 'books';
@@ -72,6 +85,16 @@ export async function loadState(): Promise<SavedState> {
 export async function saveState(state: SavedState): Promise<void> {
   // structuredClone strips anything that is not plain data before it is stored.
   await (await db()).put('kv', structuredClone(state), 'state');
+}
+
+/**
+ * Saves only the self-built statements, on top of what is stored, so unsaved
+ * assumption edits elsewhere are not saved along with them.
+ */
+export async function saveCustomViews(views: CustomView[]): Promise<void> {
+  const stored = await loadState();
+  stored.customViews = views;
+  await saveState(stored);
 }
 
 export async function addLog(entry: Omit<LogEntry, 'id' | 'at'>): Promise<void> {

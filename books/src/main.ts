@@ -13,6 +13,7 @@ import { outlookScreen } from './ui/screens/outlook';
 import { pipelineScreen } from './ui/screens/pipeline';
 import { reportScreen } from './ui/screens/report';
 import { metricScreen } from './ui/screens/metric';
+import { customScreen } from './ui/screens/custom';
 import { searchBox } from './ui/search';
 import { statementsScreen } from './ui/screens/statements';
 import { ytdScreen } from './ui/screens/ytd';
@@ -20,6 +21,7 @@ import { ytdScreen } from './ui/screens/ytd';
 const ROUTES: { path: string; label: string; emoji: string; screen: (rerender: () => void, param: string) => HTMLElement | Promise<HTMLElement> }[] = [
   { path: 'home', label: 'Snapshot', emoji: '📊', screen: () => homeScreen() },
   { path: 'statements', label: 'Statements', emoji: '📚', screen: statementsScreen },
+  { path: 'custom', label: 'My statements', emoji: '🧩', screen: customScreen },
   { path: 'ytd', label: 'Year to date', emoji: '📅', screen: ytdScreen },
   { path: 'outlook', label: 'Outlook', emoji: '🔭', screen: outlookScreen },
   { path: 'monthly', label: 'Monthly', emoji: '🗓️', screen: monthlyScreen },
@@ -35,7 +37,7 @@ const ROUTES: { path: string; label: string; emoji: string; screen: (rerender: (
 const MENU = ROUTES.filter((r) => r.path !== 'report' && r.path !== 'metric');
 
 /** Pages that are never locked by the Edit switch: they hold settings, not figures. */
-const ALWAYS_OPEN = new Set(['data', 'report', 'metric']);
+const ALWAYS_OPEN = new Set(['data', 'report', 'metric', 'custom']);
 
 const HAS_EMOJI = /\p{Extended_Pictographic}/u;
 

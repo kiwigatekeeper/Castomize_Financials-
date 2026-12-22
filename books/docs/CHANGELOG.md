@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 · my statements
+
+- **My statements** in the menu: build your own statement from any figure, side by side, period by period, with a small chart per figure. Start from a ready-made one (Investor summary, Profitability, Cash, Costs) or an empty one; add figures by typing, move them up or down, remove them, rename the statement, keep as many as you like. Saved in this browser with the rest of the books (and in backups).
+- Per month or totals: amounts that add up over time can be shown as an average per month, so periods of different lengths compare fairly. Projection, targets and single months can be shown or hidden.
+- New figures: EBITDA (excl. and incl. grants), operating cash flow and free cash flow. This year's EBITDA is commercial revenue minus every cost, because the management figures have no depreciation, interest or tax lines. Free cash flow only exists for the years with a filed cash flow statement.
+- My statements can go into the PDF report, one page each.
+
 ## 0.4.0 · search bar
 
 - **Search bar** at the top (press / to jump into it). Type part of a figure's name or an everyday word ("sales", "bank", "burn"); the best matches appear with their latest figure. Arrows and Enter, or a click, open the figure.

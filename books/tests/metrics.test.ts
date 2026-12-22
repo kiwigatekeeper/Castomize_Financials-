@@ -43,4 +43,17 @@ describe('figures for the search bar', () => {
     const profit = buildMetrics(set(), pack()).find((m) => m.id === 'profit')!;
     expect(latestPoint(profit)!.basis).not.toBe('Projection');
   });
+
+  it('adds EBITDA for this year as commercial revenue minus every cost, and free cash flow from the cash flow statement', () => {
+    const all = buildMetrics(set(), pack());
+    const ebitda = all.find((m) => m.id === 'ebitda')!;
+    const ytd = ebitda.points.find((p) => p.page === 'Year to date')!;
+    // Sample pack: sales 60,000.10; costs -30,000 - 90,000 - 6,000. Grants are left out.
+    expect(ytd.value.toString()).toBe('-65999.9');
+    const fcf = all.find((m) => m.id === 'fcf')!;
+    expect(fcf.points.map((p) => p.value.toString())).toEqual(['-800', '-2500']);
+    expect(fcf.points.every((p) => p.basis === 'Filed accounts')).toBe(true);
+    expect(searchMetrics(all, 'ebitda')[0]!.id).toBe('ebitda');
+  });
 });
+

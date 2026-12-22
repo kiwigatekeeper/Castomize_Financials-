@@ -16,7 +16,7 @@ export function fmtMetric(unit: Unit, v: Dec | null, short = false): string {
   }
 }
 
-const BASIS_COLOUR: Record<Basis, string> = { 'Filed accounts': '--c1', Actual: '--c5', Projection: '--c2', Target: '--pink' };
+export const BASIS_COLOUR: Record<Basis, string> = { 'Filed accounts': '--c1', Actual: '--c5', Projection: '--c2', Target: '--pink' };
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 const perMonth = (p: MetricPoint): Dec | null => (p.months ? p.value.dividedBy(p.months).toDecimalPlaces(2) : null);
