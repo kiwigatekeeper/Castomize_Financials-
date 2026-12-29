@@ -571,6 +571,13 @@ a.pill:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow-s); }
 .claude-progress { margin: .25rem 0 0; color: #333; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .claude-reading .boot-spinner { animation-duration: 3s; } }
 
+/* ---------- Bills & receipts ---------- */
+.bill-picture { display: block; max-width: 100%; max-height: 520px; border: 2px solid var(--ink); border-radius: var(--radius-s); }
+.bill-table td { vertical-align: top; }
+.bill-payment { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; min-width: 15rem; }
+.bill-payment select { max-width: 21rem; }
+.bill-ask { display: flex; align-items: center; gap: .6rem; font-size: .88rem; }
+
 /* ---------- Fill the Monthly tracker from a statement ---------- */
 .pay-text { overflow-wrap: break-word; }
 .fill-block { margin: 0 0 1.1rem; }

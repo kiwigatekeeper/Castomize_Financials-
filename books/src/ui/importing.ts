@@ -1,4 +1,4 @@
-import type { ColumnRole, Dataset, SavedLayout, TransactionsDataset } from '../domain/datasets';
+import type { Bill, ColumnRole, Dataset, SavedLayout, TransactionsDataset } from '../domain/datasets';
 import { importFinancialStatements, looksLikeFinancialStatements } from '../import/financial-statements';
 import { importManagementPack, looksLikeManagementPack } from '../import/management-pack';
 import {
@@ -10,9 +10,10 @@ import {
   type ClaudeResult,
 } from '../import/claude';
 import { CURRENCIES } from '../reporting/format';
+import { usualLine } from '../reporting/bills';
 import { claudeSettings } from '../store/claude-settings';
 import { addLog } from '../store/db';
-import { app, persist } from './app';
+import { app, companyName, persist } from './app';
 import { toast } from './dom';
 
 /**
@@ -37,6 +38,8 @@ export interface Pending {
   remember: boolean;
   recognised: SavedLayout | null;
   currency: string;
+  /** One invoice the company issued: kept as a file, never put in the Monthly tracker. */
+  document?: boolean;
   /** Set when Claude read the file (a PDF or a photo). */
   readBy?: { model: string; inputTokens: number; outputTokens: number; notes: string };
 }
@@ -52,6 +55,17 @@ export interface ClaudeJob {
 }
 
 export const claudeQueue: ClaudeJob[] = [];
+
+/** The bills and receipts found in one file, waiting to be checked. */
+export interface BillDraft {
+  fileName: string;
+  bills: Bill[];
+  /** The photo itself, to compare with. */
+  picture: string | null;
+  readBy: { model: string; inputTokens: number; outputTokens: number; notes: string };
+}
+
+export const billQueue: BillDraft[] = [];
 
 /** Files waiting to be checked, first one on screen. */
 export const queue: Pending[] = [];
@@ -160,7 +174,7 @@ export async function commit(p: Pending): Promise<string> {
       summary = `Added ${merged.added} lines from ${p.fileName} to “${existing.name}”${merged.duplicates ? ` (${merged.duplicates} already there, skipped)` : ''}`;
     } else {
       id = newId();
-      app.state.datasets.push({ kind: 'transactions', id, name: p.name, currency: p.currency, sources: [p.fileName], importedAt: now, rows });
+      app.state.datasets.push({ kind: 'transactions', id, name: p.name, currency: p.currency, sources: [p.fileName], importedAt: now, rows, ...(p.document ? { document: true } : {}) });
       summary = `Imported “${p.name}” from ${p.fileName}: ${rows.length} lines`;
     }
   } else {
@@ -218,7 +232,8 @@ function pendingFromClaude(fileName: string, model: string, res: ClaudeResult): 
   const { read } = res;
   const p = basePending(fileName, [read.grid]);
   const head = read.grid.rows[0]!.map(String);
-  if (read.kind === 'transactions' && head.join('|') === TX_COLUMNS.join('|')) {
+  if (read.kind === 'sale') p.document = true;
+  if ((read.kind === 'transactions' || read.kind === 'sale') && head.join('|') === TX_COLUMNS.join('|')) {
     Object.assign(p, { kind: 'transactions', headerRow: 0, roles: ['date', 'description', 'category', 'in', 'out', 'balance'], dayFirst: true });
   } else if (read.kind === 'table') {
     Object.assign(p, { kind: 'table', headerRow: 0, labelCol: 0, periodCols: head.slice(1).map((_, i) => i + 1) });
@@ -226,10 +241,28 @@ function pendingFromClaude(fileName: string, model: string, res: ClaudeResult): 
   p.currency = read.currency && CURRENCIES[read.currency] ? read.currency : guessCurrency(read.grid);
   p.name = read.title || baseName(fileName);
   p.remember = false;
-  const same = app.state.datasets.find((d) => d.kind === 'transactions' && d.name.toLowerCase() === p.name.toLowerCase());
+  const same = app.state.datasets.find((d) => d.kind === 'transactions' && !d.document && !p.document && d.name.toLowerCase() === p.name.toLowerCase());
   if (p.kind === 'transactions' && same) p.target = same.id;
   p.readBy = { model, inputTokens: res.inputTokens, outputTokens: res.outputTokens, notes: read.notes };
   return p;
+}
+
+export const newBill = (from: Partial<Bill> = {}): Bill => ({
+  id: `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+  type: 'receipt', supplier: '', date: '', due: null, number: '', what: '', currency: 'SGD', total: '', gst: null, source: null, addedAt: new Date().toISOString(), ...from,
+});
+
+function draftFromClaude(file: File, model: string, res: ClaudeResult): BillDraft {
+  const { read } = res;
+  return {
+    fileName: file.name,
+    picture: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
+    bills: read.bills.map((b) => {
+      const line = usualLine(b.supplier, app.state.bills);
+      return newBill({ ...b, currency: read.currency ?? 'SGD', source: file.name, ...(line === undefined ? {} : { line }) });
+    }),
+    readBy: { model, inputTokens: res.inputTokens, outputTokens: res.outputTokens, notes: read.notes },
+  };
 }
 
 /**
@@ -248,12 +281,12 @@ export async function sendToClaude(job: ClaudeJob, changed: () => void): Promise
     const { blob, mediaType } = declared === 'application/pdf' ? { blob: job.file as Blob, mediaType: declared } : await prepareImage(job.file, declared);
     const res = await readWithClaude({
       key, model, signal: abort.signal,
-      file: { name: job.file.name, mediaType, base64: await base64Of(blob) },
+      file: { name: job.file.name, mediaType, base64: await base64Of(blob), company: companyName() === 'Your company' ? undefined : companyName() },
       onProgress: (written) => { job.written = written; },
     });
-    const p = pendingFromClaude(job.file.name, model, res);
+    if (res.read.kind === 'bill') billQueue.push(draftFromClaude(job.file, model, res));
+    else queue.push(pendingFromClaude(job.file.name, model, res));
     claudeQueue.splice(claudeQueue.indexOf(job), 1);
-    queue.push(p);
     const cost = costText(model, res.inputTokens, res.outputTokens);
     await addLog({ kind: 'import', summary: `${modelLabel(model)} read ${job.file.name}: ${res.inputTokens.toLocaleString('en')} tokens in, ${res.outputTokens.toLocaleString('en')} out${cost ? ` (${cost})` : ''}` });
     if (!location.hash.startsWith('#/imports')) toast(`Claude has read ${job.file.name}. Check it under Financials, Import a file.`);

@@ -190,6 +190,8 @@ export interface TransactionsDataset extends DatasetBase {
    * tracker's figure right after. When the tracker shows another figure since, the note no longer counts.
    */
   filled?: Record<string, { amount: string; after: string }>;
+  /** One invoice the company issued, not an account statement: its money arrives with the bank statement. */
+  document?: boolean;
   /** What Claude pointed out about the payments when it matched them. */
   noticed?: { points: string[]; model: string; at: string };
 }
@@ -198,6 +200,38 @@ export interface TransactionsDataset extends DatasetBase {
 export interface TableDataset extends DatasetBase { kind: 'table'; periods: ImportedPeriod[]; lines: ImportedLine[] }
 
 export type Dataset = TransactionsDataset | TableDataset;
+
+// ---------- Bills & receipts ----------
+
+/**
+ * A supplier's bill, or a receipt for something already paid. It explains a
+ * payment; it is not a second one, so it never adds an amount to the tracker.
+ */
+export interface Bill {
+  id: string;
+  type: 'bill' | 'receipt';
+  supplier: string;
+  date: string; // YYYY-MM-DD
+  due: string | null;
+  number: string;
+  /** What was bought. */
+  what: string;
+  currency: string;
+  /** Total with tax. Positive; negative for a supplier's credit note. */
+  total: string;
+  /** Tax included in the total, when printed. */
+  gst: string | null;
+  /** The Monthly tracker line. null = not income or a cost. Missing = not decided yet. */
+  line?: string | null;
+  /**
+   * How it was paid. bank: a line of an imported statement (see paymentKey).
+   * other: cash, a personal card… no: the person said there is no payment. Missing = nothing found yet.
+   */
+  paid?: { how: 'bank'; key: string } | { how: 'other' } | { how: 'no' };
+  /** File it was read from, or null when typed in. */
+  source: string | null;
+  addedAt: string;
+}
 
 /** What each column of an imported file holds. */
 export type ColumnRole = 'ignore' | 'date' | 'description' | 'amount' | 'in' | 'out' | 'balance' | 'category' | 'sign';

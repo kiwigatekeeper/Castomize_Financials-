@@ -10,7 +10,7 @@ Financials reads your Excel workbooks (financial statements, year-to-date figure
 
 1. **GitHub only ever gets the code.** Spreadsheets, backups and anything in `private/` are ignored by Git. A check on GitHub also refuses any push that contains one.
 2. **Your figures live only in your browser** (IndexedDB, on this computer). They are never uploaded.
-3. **The built site can reach one address only: the Claude API.** Its security policy (`connect-src https://api.anthropic.com`) blocks every other request. Nothing goes there unless you add your own API key and press *Send to Claude* on a PDF or photo; then that one file is sent to be read. To match the payments of a statement to your Monthly tracker, those payments and the names of the tracker's lines are sent too. The figures saved in Financials, your backups and your other files are never sent. Someone opening the site on another computer sees an empty app, not your numbers.
+3. **The built site can reach one address only: the Claude API.** Its security policy (`connect-src https://api.anthropic.com`) blocks every other request. Nothing goes there unless you add your own API key and press *Send to Claude* on a PDF or photo; then that one file is sent to be read, with your company's name. To match the payments of a statement to your Monthly tracker, those payments and the names of the tracker's lines are sent too. The figures saved in Financials, your backups and your other files are never sent. Someone opening the site on another computer sees an empty app, not your numbers.
 
 > Because data stays in one browser, **use Data → Download backup** regularly, and keep that file somewhere private.
 
@@ -76,6 +76,7 @@ GitHub Pages is free only for **public** repositories. Publishing is safe becaus
 | **Outlook** | Next quarter, **with every assumption editable**: amounts, "% of sales" rules, categories, one-off costs, KPI targets, cash. |
 | **Monthly** | Type each month's actuals, then close the month. Compares actuals with the projection. |
 | **Pipeline** | Deals by stage, and which stages count as "signed & ordered". |
+| **Bills & receipts** | What you bought, what is still to pay, the bank payment behind each document, and the payments with no document. |
 | **Ledger** | Double-entry books: opening balances from the last balance sheet, journals, trial balance. |
 | **Health** | Every check the app can run on its own: ✓ passed, i note, ! to check, ✕ problem. |
 | **Data** | Import, backup/restore, settings (negative numbers, decimals, lock date), and the history of every saved version. |

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.0 · Bills & receipts
+
+- **New section, Financials → Bills & receipts.** A supplier's bill or a receipt read by Claude (PDF or photo, several per page is fine) is checked in a short form and kept there. You can also type one in.
+- **Each one is matched to its bank payment.** An exact amount whose wording names the supplier is matched by itself; anything less certain is only proposed. You can choose another payment, or say it was paid another way.
+- Shows what is to pay, what is overdue, receipts with no payment found, and payments with no bill or receipt.
+- The line chosen for a receipt also goes to its payment, and the receipt is shown next to the payment when filling the Monthly tracker.
+- The same document added twice is noticed. Several files can be sent to Claude in one go.
+- **Fixed: money counted twice.** In 0.12, a receipt and the bank payment behind it could both go into the Monthly tracker. Bills and receipts now never add an amount, one of your own invoices cannot fill the tracker, and a list holding the same amounts as a statement already used is not ticked.
+- Your company's name is now sent with a document, so Claude can tell a supplier's bill from your own invoice.
+- The original PDF or photo is not stored: keep it somewhere safe.
+
 ## 0.12.1 · Books is now called Financials
 
 - The app's name, the menu section and every message say *Financials* instead of *Books*. Older entries below keep the old name.

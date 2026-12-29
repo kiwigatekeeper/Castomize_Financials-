@@ -1,7 +1,7 @@
 import { openDB, type IDBPDatabase } from 'idb';
 import type { Account } from '../domain/accounts';
 import { STARTER_CHART } from '../domain/accounts';
-import type { Dataset, HistoricalSet, ManagementPack, SavedLayout } from '../domain/datasets';
+import type { Bill, Dataset, HistoricalSet, ManagementPack, SavedLayout } from '../domain/datasets';
 import { GENESIS_HASH, seal, type Journal, type JournalDraft } from '../domain/journal';
 import type { NegativeStyle } from '../reporting/format';
 
@@ -39,6 +39,8 @@ export interface SavedState {
   customViews: CustomView[];
   /** Files brought in through "Import a file". */
   datasets: Dataset[];
+  /** Suppliers' bills and receipts. */
+  bills: Bill[];
   /** Layouts confirmed once and recognised next time. */
   layouts: SavedLayout[];
 }
@@ -64,6 +66,7 @@ export const emptyState = (): SavedState => ({
   openingMapping: {},
   customViews: [],
   datasets: [],
+  bills: [],
   layouts: [],
 });
 
@@ -108,6 +111,14 @@ export async function saveCustomViews(views: CustomView[]): Promise<void> {
 /** Saves only the imported files, for the same reason. */
 export async function saveDatasets(datasets: Dataset[]): Promise<void> {
   const stored = await loadState();
+  stored.datasets = datasets;
+  await saveState(stored);
+}
+
+/** Bills, and the imported files whose payments they explain. Same reason. */
+export async function saveBills(bills: Bill[], datasets: Dataset[]): Promise<void> {
+  const stored = await loadState();
+  stored.bills = bills;
   stored.datasets = datasets;
   await saveState(stored);
 }

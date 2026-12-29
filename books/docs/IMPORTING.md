@@ -55,8 +55,8 @@ Imported files stay in the browser like everything else. Each one becomes figure
 Statements, receipts, bills, invoices and P&Ls that only exist as a PDF or a picture (JPEG, PNG, WebP or GIF; HEIC photos must be exported as JPEG first).
 
 1. **Add your Claude API key once**, under Data & settings or on Import a file. It is kept in this browser only (not in backups, not on GitHub) and sent only to the Claude API.
-2. **Drop the file and press *Send to Claude*.** That file is sent and nothing else; if it is a statement, step 5 then sends its payments. Large photos are scaled down first. A PDF can be up to 30 MB; a very long statement is better split by month.
-3. **Claude returns a table**: a list of dated amounts (date, description, category, money in, money out, balance; a receipt or bill is one line) or a table of figures by period. It is asked to copy figures exactly, never to estimate them, and to say in a note what it left out or could not read.
+2. **Drop the file and press *Send to Claude*.** That file is sent, with your company's name; if it is a statement, step 5 then sends its payments. Large photos are scaled down first. A PDF can be up to 30 MB; a very long statement is better split by month.
+3. **Claude returns a table**: a list of dated amounts (date, description, category, money in, money out, balance), a table of figures by period, or one line per bill or receipt (section 6). It is asked to copy figures exactly, never to estimate them, and to say in a note what it left out or could not read.
 4. **You check it** on the usual page, with a warning to compare it with the original, then import it like any spreadsheet. A statement of an account you already imported (same name) is offered as an addition to it, duplicates skipped.
 5. **A statement goes on to the Monthly tracker** (section 5).
 
@@ -71,3 +71,11 @@ Works for any imported list of dated amounts (Excel, CSV, PDF or photo) in the t
 3. **Put the figures in.** The version before is kept in Data & settings, History.
 
 Opened again, a file only offers what is new. The calculation is in `src/reporting/fill.ts`.
+
+## 6. Bills and receipts
+
+A supplier's bill, invoice or receipt goes to **Financials → Bills & receipts** after a check of its supplier, date, total, GST and purpose. One photo or PDF can hold several. One of your own invoices is kept as an imported file for now and does not fill the tracker.
+
+Payments are looked for in every imported statement, from 7 days before the document's date to 90 days after it is due. An exact amount with the supplier's name or the document's number in the bank's wording is matched by itself. An exact amount alone is proposed with *Yes*. Amounts in another currency are never compared, only names.
+
+The original file is not kept, only what was read from it. The matching is in `src/reporting/bills.ts`.

@@ -40,6 +40,7 @@ export const NAV: NavEntry[] = [
   {
     label: 'Financials', tone: 'lilac', items: [
       { path: 'imports', label: 'Import a file', hint: 'Any Excel or CSV: bank statements, P&Ls, lists' },
+      { path: 'bills', label: 'Bills & receipts', hint: 'What you bought, and the payment behind it' },
       { path: 'ledger', label: 'Ledger', hint: 'Journals and trial balance' },
       { path: 'health', label: 'Health check', hint: 'Every total checked again' },
       { path: 'data', label: 'Data & settings', hint: 'Import, backups, settings' },

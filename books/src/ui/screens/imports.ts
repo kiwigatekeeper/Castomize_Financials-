@@ -4,11 +4,12 @@ import { cellText, readTable, readTransactions, type Grid } from '../../import/a
 import { byCategory, monthly, NO_CATEGORY, totals } from '../../reporting/datasets';
 import { CURRENCIES, fmtMoney, inCurrency } from '../../reporting/format';
 import { monthLabel } from '../../reporting/management';
-import { app, persist } from '../app';
+import { app, companyName, persist } from '../app';
 import { card, chart, emptyState, kpi, note, page, palette, toNumber } from '../components';
 import { fmtMetric } from './metric';
 import { clear, h, toast } from '../dom';
-import { claudeQueue, commit, queue, reguess, sendToClaude, takeFiles, type ClaudeJob, type Pending } from '../importing';
+import { billQueue, claudeQueue, commit, queue, reguess, sendToClaude, takeFiles, type ClaudeJob, type Pending } from '../importing';
+import { checkBills } from './bills';
 import { CLAUDE_TYPES, costText, modelLabel } from '../../import/claude';
 import { claudeSettings, maskKey } from '../../store/claude-settings';
 import { claudeKeyCard } from '../claude-key';
@@ -39,8 +40,8 @@ function dropZone(rerender: () => void): HTMLElement {
     onchange: async (e: Event) => { const f = (e.target as HTMLInputElement).files; if (f) { await takeFiles(f); rerender(); } },
   });
   const drop = h('label', { class: 'drop', for: 'any-file-input' },
-    h('strong', null, 'Drop an Excel, CSV, PDF or photo here, or click to choose'),
-    h('span', null, 'Bank and card statements, receipts and bills, other P&Ls, budgets, lists of invoices or expenses. Nothing is kept until you have checked how it is read.'),
+    h('strong', null, 'Drop Excel, CSV, PDF or photo files here, or click to choose'),
+    h('span', null, 'Bank and card statements, receipts and bills, other P&Ls, budgets, lists of invoices or expenses. Several at once is fine. Nothing is kept until you have checked how it is read.'),
     input);
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
@@ -157,7 +158,7 @@ function wizard(p: Pending, rerender: () => void): HTMLElement {
           t.periods.map((x) => h('td', { class: 'num' }, money(l.values[x.key] != null ? Money.of(l.values[x.key]!) : null, p.currency)))))))) : null);
   }
 
-  const lists = app.state.datasets.filter((d): d is TransactionsDataset => d.kind === 'transactions');
+  const lists = p.document ? [] : app.state.datasets.filter((d): d is TransactionsDataset => d.kind === 'transactions' && !d.document);
   const keep = h('div', { class: 'card' },
     h('h2', null, 'Keep it'),
     h('div', { class: 'form-grid' },
@@ -180,7 +181,7 @@ function wizard(p: Pending, rerender: () => void): HTMLElement {
           const ds = app.state.datasets.find((d) => d.id === id);
           const fills = Boolean(p.readBy) && ds?.kind === 'transactions' && fillProblem(app.state.pack, ds) === null;
           if (fills) matchWhenOpened(id);
-          if (queue.length) rerender(); else location.hash = `#/imports/${encodeURIComponent(id)}${fills ? '/fill' : ''}`;
+          if (queue.length || billQueue.length || claudeQueue.length) rerender(); else location.hash = `#/imports/${encodeURIComponent(id)}${fills ? '/fill' : ''}`;
         },
       }, 'Import'),
       h('button', { class: 'button', onclick: () => set(() => { queue.shift(); }) }, 'Cancel'),
@@ -231,14 +232,19 @@ function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
         h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => job.abort?.abort() }, 'Stop'), more)));
   }
 
-  const send = () => { void sendToClaude(job, () => { if (location.hash.startsWith('#/imports')) rerender(); }); };
+  // While a file is read in the background, a form being filled in must not be redrawn: only when its turn on screen changes.
+  const changed = () => { if (location.hash.startsWith('#/imports') && (onScreen === null || onScreen !== current() || claudeQueue.some((j) => j === onScreen))) rerender(); };
+  const send = () => { void sendToClaude(job, changed); };
+  const waiting = claudeQueue.filter((j) => j.status !== 'reading');
+  const sendAll = async () => { for (const j of waiting) if (claudeQueue.includes(j)) await sendToClaude(j, changed); };
   return page('Read it with Claude', null,
     card(null, fileLine,
       job.status === 'failed' ? note(job.error ?? 'Claude could not read this file.', 'warn') : null,
       h('p', null, `${modelLabel(s.model)} will read it and turn it into a table. You then check every line before anything is kept.`),
-      note(`This file is sent to Anthropic to be read, with your key.${app.state.pack?.months.length ? ' If it is a bank or card statement, its payments are then matched to your Monthly tracker: for that, the names of your tracker’s lines are sent too.' : ''} The figures saved in Financials and your other files are never sent.`),
+      note(`This file${companyName() === 'Your company' ? ' is' : ' and your company’s name are'} sent to Anthropic, with your key.${app.state.pack?.months.length ? ' If it is a bank or card statement, its payments are then matched to your Monthly tracker: for that, the names of your tracker’s lines are sent too.' : ''} The figures saved in Financials and your other files are never sent.`),
       h('div', { class: 'actions' },
         h('button', { class: 'button primary', onclick: send }, job.status === 'failed' ? 'Try again' : 'Send to Claude'),
+        waiting.length > 1 ? h('button', { class: 'button', onclick: () => void sendAll() }, `Send all ${waiting.length} files`) : null,
         h('button', { class: 'button', onclick: remove }, job.status === 'failed' ? 'Remove this file' : 'Cancel'),
         h('a', { class: 'button ghost', href: '#/data' }, 'Change the model'),
         more)));
@@ -275,7 +281,7 @@ function overview(rerender: () => void): HTMLElement {
       h('ul', { class: 'file-list' }, ds.map((d) => h('li', null,
         h('div', { class: 'file-main' },
           h('a', { class: 'file-name', href: `#/imports/${encodeURIComponent(d.id)}` }, d.name),
-          h('span', { class: 'file-kind' }, d.kind === 'transactions' ? 'List of dated amounts' : 'Table by period'),
+          h('span', { class: 'file-kind' }, d.kind === 'table' ? 'Table by period' : d.document ? 'Invoice' : 'List of dated amounts'),
           h('span', { class: 'muted' }, describe(d))),
         h('div', { class: 'actions' },
           h('a', { class: 'button small', href: `#/imports/${encodeURIComponent(d.id)}` }, 'Open'),
@@ -387,14 +393,18 @@ function datasetScreen(id: string, rerender: () => void): HTMLElement {
     settings);
 }
 
+/** What the page shows now, out of everything waiting: files to check first, then files to send. */
+const current = (): object | null => queue[0] ?? billQueue[0] ?? claudeQueue[0] ?? null;
+let onScreen: object | null = null;
+
 export function importsScreen(rerender: () => void, param = ''): HTMLElement {
   if (param.endsWith('/fill')) {
     const ds = app.state.datasets.find((d): d is TransactionsDataset => d.kind === 'transactions' && `${d.id}/fill` === param);
     if (ds) return fillScreen(ds, rerender);
   }
   if (param) return datasetScreen(param.replace(/\/fill$/, ''), rerender);
-  const p = queue[0];
-  if (p) return wizard(p, rerender);
-  const job = claudeQueue[0];
-  return job ? claudeScreen(job, rerender) : overview(rerender);
+  onScreen = current();
+  if (queue[0]) return wizard(queue[0], rerender);
+  if (billQueue[0]) return checkBills(billQueue[0], rerender);
+  return claudeQueue[0] ? claudeScreen(claudeQueue[0], rerender) : overview(rerender);
 }

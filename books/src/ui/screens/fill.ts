@@ -7,7 +7,7 @@ import {
 } from '../../reporting/fill';
 import { monthLabel } from '../../reporting/management';
 import { claudeSettings } from '../../store/claude-settings';
-import { addLog, saveDatasets } from '../../store/db';
+import { addLog, saveBills, saveDatasets } from '../../store/db';
 import { app, persist } from '../app';
 import { card, moneyCell, note, page } from '../components';
 import { h, toast } from '../dom';
@@ -42,6 +42,7 @@ export function matchWhenOpened(id: string): void { onOpen.add(id); }
 export function fillCard(d: TransactionsDataset): HTMLElement | null {
   const pack = app.state.pack;
   const problem = fillProblem(pack, d);
+  if (problem === 'document') return note('This is one invoice, not an account statement. It does not go in the Monthly tracker: its money arrives with the bank statement, and would be counted twice.');
   if (problem === 'no-pack' || problem === 'no-months') {
     return note(h('span', null, 'To fill the Monthly tracker from this file, load your YTD / projections workbook first, under ', h('a', { href: '#/data' }, 'Data & settings'), '.'));
   }
@@ -61,7 +62,7 @@ async function matchPayments(d: TransactionsDataset, rerender: () => void): Prom
   const pack = app.state.pack;
   const { key, model } = claudeSettings();
   if (!pack || !key || jobs.get(d.id)?.status === 'matching') return;
-  const groups = paymentGroups(pack, d).filter((g) => g.line === undefined).slice(0, MAX_PAYMENTS);
+  const groups = paymentGroups(pack, d, app.state.bills).filter((g) => g.line === undefined).slice(0, MAX_PAYMENTS);
   if (!groups.length) return;
   const changed = () => { if (location.hash === `#/imports/${encodeURIComponent(d.id)}/fill`) rerender(); };
   const job: Job = { status: 'matching', startedAt: Date.now(), abort: new AbortController() };
@@ -78,7 +79,7 @@ async function matchPayments(d: TransactionsDataset, rerender: () => void): Prom
     if (!now || !app.state.pack) { jobs.delete(d.id); return; }
     const answers = new Map(groups.map((g, i) => [g.key, res.lines[i]]));
     // A payment decided by hand in the meantime keeps that decision.
-    for (const g of paymentGroups(app.state.pack, now)) {
+    for (const g of paymentGroups(app.state.pack, now, app.state.bills)) {
       const line = answers.get(g.key);
       if (g.line === undefined && line !== undefined) for (const t of g.rows) t.line = line;
     }
@@ -138,14 +139,16 @@ function paymentsTable(d: TransactionsDataset, pack: ManagementPack, groups: Pay
     const name = g.description || 'No description';
     return h('tr', { class: g.line === undefined ? 'undecided' : '' },
       h('td', null, h('span', { class: 'pay-text' }, name),
-        h('span', { class: 'pay-sub' }, g.rows.length === 1 ? day(first.date) : `${g.rows.length} payments, ${day(first.date)} to ${day(g.rows.at(-1)!.date)}`)),
+        h('span', { class: 'pay-sub' }, g.rows.length === 1 ? day(first.date) : `${g.rows.length} payments, ${day(first.date)} to ${day(g.rows.at(-1)!.date)}`),
+        g.bills.length ? h('span', { class: 'pay-sub' }, `Receipt: ${g.bills.slice(0, 3).map((b) => [b.supplier, b.what].filter(Boolean).join(', ')).join('; ')}${g.bills.length > 3 ? '…' : ''}`) : null),
       h('td', { class: 'num' }, moneyCell(g.total, 2)),
       h('td', null, h('select', {
         'aria-label': `Line for ${name}, money ${g.direction}`,
         onchange: async (e: Event) => {
           const v = (e.target as HTMLSelectElement).value;
-          for (const t of g.rows) { if (v === UNDECIDED) delete t.line; else t.line = v === NOT_COUNTED ? null : v; }
-          await saveDatasets(app.state.datasets);
+          // The receipts behind these payments follow.
+          for (const t of [...g.rows, ...g.bills]) { if (v === UNDECIDED) delete t.line; else t.line = v === NOT_COUNTED ? null : v; }
+          await saveBills(app.state.bills, app.state.datasets);
           rerender();
         },
       },
@@ -204,7 +207,7 @@ export function fillScreen(d: TransactionsDataset, rerender: () => void): HTMLEl
   if (reuseMatches(pack, d, lists())) void saveDatasets(app.state.datasets);
   if (onOpen.delete(d.id)) queueMicrotask(() => void matchPayments(d, rerender));
 
-  const groups = paymentGroups(pack, d);
+  const groups = paymentGroups(pack, d, app.state.bills);
   const undecided = groups.filter((g) => g.line === undefined);
   const months = planFill(pack, d, lists());
   const rows = months.flatMap((m) => m.rows);

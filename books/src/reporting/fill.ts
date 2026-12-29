@@ -1,6 +1,7 @@
-import type { ImportedTransaction, ManagementPack, PackMonth, TransactionsDataset } from '../domain/datasets';
+import type { Bill, ImportedTransaction, ManagementPack, PackMonth, TransactionsDataset } from '../domain/datasets';
 import { Money } from '../domain/money';
 import { mergeTransactions } from '../import/any';
+import { billsByPayment, paymentsOf, sameMoney } from './bills';
 import { monthly } from './datasets';
 
 /**
@@ -15,10 +16,12 @@ export const CASH = 'cash';
 const cellKey = (month: string, line: string) => `${month}|${line}`;
 const wording = (t: ImportedTransaction) => `${Money.of(t.amount).isNegative() ? 'out' : 'in'}|${t.description.toLowerCase().replace(/\s+/g, ' ').trim()}`;
 
-export type FillProblem = 'no-pack' | 'no-months' | 'currency' | 'other-months';
+export type FillProblem = 'document' | 'no-pack' | 'no-months' | 'currency' | 'other-months';
 
 /** Why this file cannot fill the tracker, or null when it can. */
 export function fillProblem(pack: ManagementPack | null, ds: TransactionsDataset): FillProblem | null {
+  // A single invoice is paid through the bank: counting both would count the money twice.
+  if (ds.document) return 'document';
   if (!pack) return 'no-pack';
   if (!pack.months.length) return 'no-months';
   // Amounts are never converted, so a file in another currency would be wrong in every cell.
@@ -43,31 +46,52 @@ export interface PaymentGroup {
   rows: ImportedTransaction[];
   total: Money;
   line: string | null | undefined;
+  /** Bills and receipts already matched to these payments. */
+  bills: Bill[];
 }
 
-/** Payments with exactly the same wording and direction are decided together. */
-export function paymentGroups(pack: ManagementPack, ds: TransactionsDataset): PaymentGroup[] {
+/**
+ * Payments with exactly the same wording and direction are decided together,
+ * unless they already have different lines (vague wording such as "FAST PAYMENT").
+ */
+export function paymentGroups(pack: ManagementPack, ds: TransactionsDataset, bills: Bill[] = []): PaymentGroup[] {
+  const lines = new Map<string, Set<string | null | undefined>>();
+  const rows = inTracker(pack, ds);
+  for (const t of rows) lines.set(wording(t), (lines.get(wording(t)) ?? new Set()).add(lineOf(pack, t)));
+  const explained = billsByPayment(bills);
+  const keys = new Map(paymentsOf(ds).map((p) => [p.row, p.key]));
   const groups = new Map<string, PaymentGroup>();
-  for (const t of inTracker(pack, ds)) {
-    const key = wording(t);
-    const g = groups.get(key);
-    if (g) { g.rows.push(t); g.total = g.total.plus(Money.of(t.amount)); if (g.line === undefined) g.line = lineOf(pack, t); }
-    else groups.set(key, { key, description: t.description, direction: Money.of(t.amount).isNegative() ? 'out' : 'in', rows: [t], total: Money.of(t.amount), line: lineOf(pack, t) });
+  for (const t of rows) {
+    const line = lineOf(pack, t);
+    const key = lines.get(wording(t))!.size > 1 ? `${wording(t)}|${line ?? (line === null ? '-' : '')}` : wording(t);
+    let g = groups.get(key);
+    if (!g) groups.set(key, g = { key, description: t.description, direction: Money.of(t.amount).isNegative() ? 'out' : 'in', rows: [], total: Money.zero(), line, bills: [] });
+    g.rows.push(t);
+    g.total = g.total.plus(Money.of(t.amount));
+    g.bills.push(...(explained.get(keys.get(t) ?? '') ?? []));
   }
   return [...groups.values()];
 }
 
-/** Uses again what was decided for the same wording before, in this file or another. Returns how many payments it settled. */
+/**
+ * Uses again what was decided for the same wording before, in this file or another
+ * (the latest file wins). Wording that went to different lines within one file says
+ * nothing by itself, so it is left to decide. Returns how many payments it settled.
+ */
 export function reuseMatches(pack: ManagementPack, ds: TransactionsDataset, all: TransactionsDataset[]): number {
-  const known = new Map<string, string | null>();
-  for (const d of [...all.filter((x) => x !== ds), ds]) for (const t of d.rows) {
-    const line = lineOf(pack, t);
-    if (line !== undefined) known.set(wording(t), line);
+  const known = new Map<string, Set<string | null>>();
+  for (const d of [...all.filter((x) => x !== ds), ds]) {
+    const here = new Map<string, Set<string | null>>();
+    for (const t of d.rows) {
+      const line = lineOf(pack, t);
+      if (line !== undefined) here.set(wording(t), (here.get(wording(t)) ?? new Set()).add(line));
+    }
+    for (const [w, lines] of here) known.set(w, lines);
   }
   let settled = 0;
   for (const t of inTracker(pack, ds)) {
-    const line = known.get(wording(t));
-    if (lineOf(pack, t) === undefined && line !== undefined) { t.line = line; settled++; }
+    const lines = known.get(wording(t));
+    if (lineOf(pack, t) === undefined && lines?.size === 1) { t.line = [...lines][0]!; settled++; }
   }
   return settled;
 }
@@ -138,6 +162,18 @@ export function sharedLines(ds: TransactionsDataset, all: TransactionsDataset[])
     .sort((a, b) => b.count - a.count)[0] ?? null;
 }
 
+/**
+ * A file already used for the same month that holds the same amounts at about the
+ * same time, whatever the wording: probably the same money seen from two sides (a
+ * list of expenses and the bank statement that paid them, for example).
+ */
+export function sameMoneyIn(ds: TransactionsDataset, rows: ImportedTransaction[], all: TransactionsDataset[]): string | null {
+  const month = rows[0]?.date.slice(0, 7);
+  return all.find((d) => d !== ds
+    && Object.keys(d.filled ?? {}).some((k) => k.startsWith(`${month}|`))
+    && rows.some((t) => d.rows.some((o) => o.line !== null && sameMoney(t, o))))?.name ?? null;
+}
+
 export function planFill(pack: ManagementPack, ds: TransactionsDataset, all: TransactionsDataset[]): FillMonth[] {
   const rows = inTracker(pack, ds);
   const shared = sharedLines(ds, all) !== null;
@@ -150,7 +186,8 @@ export function planFill(pack: ManagementPack, ds: TransactionsDataset, all: Tra
     return n && current && Money.of(n.after).equals(current) ? Money.of(n.amount) : null;
   };
 
-  const make = (m: PackMonth, line: string, label: string, amount: Money, payments: number): FillRow => {
+  const make = (m: PackMonth, line: string, label: string, amount: Money, from: ImportedTransaction[]): FillRow => {
+    const payments = from.length;
     const key = cellKey(m.month, line);
     const current = currentOf(m, line);
     const inside = noteOf(ds, key, current);
@@ -161,6 +198,8 @@ export function planFill(pack: ManagementPack, ds: TransactionsDataset, all: Tra
       if (!inside && !fromOthers) { row.ticked = false; row.why = 'There is already a figure'; }
       else if (!inside && shared) { row.ticked = false; row.why = 'Some lines are in another file too'; }
     }
+    const twin = inside ? null : sameMoneyIn(ds, from, all);
+    if (twin && row.ticked) { row.ticked = false; row.why = `“${twin}” has the same amount: probably the same payment`; }
     if (m.status === 'Closed') { row.ticked = false; row.why = 'Month closed'; }
     if (current && after(row, row.mode).equals(current)) { row.ticked = false; row.why = 'Already in the tracker'; }
     return row;
@@ -175,13 +214,13 @@ export function planFill(pack: ManagementPack, ds: TransactionsDataset, all: Tra
       // Also a line this file filled earlier whose payments have since moved elsewhere: its amount has to come out again.
       const emptied = !mine.length && noteOf(ds, cellKey(m.month, l.id), currentOf(m, l.id)) !== null;
       if (!mine.length && !emptied) continue;
-      const row = make(m, l.id, l.label, Money.sum(mine.map((t) => Money.of(t.amount))), mine.length);
+      const row = make(m, l.id, l.label, Money.sum(mine.map((t) => Money.of(t.amount))), mine);
       if (emptied && row.ticked) row.why = 'Its payments moved to another line';
       out.push(row);
     }
     const closing = closings.get(m.month);
     if (closing) {
-      const row = make(m, CASH, 'Cash balance (month end)', closing, 0);
+      const row = make(m, CASH, 'Cash balance (month end)', closing, []);
       const last = inMonth.at(-1)!.date;
       const [y, mo] = m.month.split('-').map(Number);
       const daysLeft = new Date(Date.UTC(y!, mo!, 0)).getUTCDate() - Number(last.slice(8, 10));
