@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.1 · Bills & receipts stays quick with years of files
+
+- With 1,500 receipts and 12,000 payments the page took more than 20 seconds to open; it now takes about half a second. The matching rules did not change.
+- Long lists show the newest 100 first, with a button for more.
+
 ## 0.13.0 · Bills & receipts
 
 - **New section, Financials → Bills & receipts.** A supplier's bill or a receipt read by Claude (PDF or photo, several per page is fine) is checked in a short form and kept there. You can also type one in.

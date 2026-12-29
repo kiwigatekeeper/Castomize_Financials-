@@ -3,7 +3,7 @@ import { Money } from '../../domain/money';
 import { costText, modelLabel } from '../../import/claude';
 import {
   allPayments, candidates, duplicateOf, matchBills, paymentFor, setLine, settle, statusOf, takenBy, usualLine, withoutBill,
-  type BillStatus, type Payment,
+  type BillStatus, type Payment, type Payments,
 } from '../../reporting/bills';
 import { CURRENCIES, fmtMoney, inCurrency } from '../../reporting/format';
 import { addLog, saveBills } from '../../store/db';
@@ -205,16 +205,19 @@ const FILTERS: [Filter, string, BillStatus[]][] = [
 ];
 let filter: Filter = 'all';
 let allUnproved = false;
+/** A long list is drawn a part at a time, so the page opens at once with years of receipts. */
+const PART = 100;
+let part = PART;
 
-function paymentCell(b: Bill, status: BillStatus, payments: Payment[], rerender: () => void): HTMLElement {
+function paymentCell(b: Bill, status: BillStatus, payments: Payments, taken: Set<string>, rerender: () => void): HTMLElement {
   const found = paymentFor(b, payments);
-  const options = candidates(b, payments, takenBy(app.state.bills, b)).slice(0, 12);
+  const options = candidates(b, payments, taken).slice(0, 12);
   const best = !b.paid && options[0]?.exact ? options[0].payment : null;
   const describe = (p: Payment) => `${day(p.row.date)}, ${p.row.description || 'no description'}, ${money(p.row.amount, p.file.currency)}`;
   const set = async (v: string) => {
     delete b.paid;
     if (v === 'other' || v === 'no') b.paid = { how: v };
-    else { const p = payments.find((x) => x.key === v); if (p) settle(b, p); }
+    else { const p = payments.get(v); if (p) settle(b, p); }
     await save();
     rerender();
   };
@@ -274,6 +277,7 @@ export function billsScreen(rerender: () => void, param = ''): HTMLElement {
   const overdue = sum(['overdue']);
   const missingCount = rows.filter((r) => r.status === 'not-found').length;
   const shown = rows.filter((r) => FILTERS.find(([f]) => f === filter)![2].includes(r.status));
+  const taken = takenBy(bills);
   const withLines = Boolean(app.state.pack?.lines.some((l) => l.kind === 'cost'));
 
   return page('Bills & receipts', actions,
@@ -284,16 +288,17 @@ export function billsScreen(rerender: () => void, param = ''): HTMLElement {
       kpi('Without proof', String(unproved.length), 'payments with no bill or receipt')),
     card(null,
       h('div', { class: 'toolbar' }, h('div', { class: 'tabs', role: 'tablist' }, FILTERS.map(([f, label, statuses]) =>
-        h('button', { role: 'tab', class: `tab ${filter === f ? 'active' : ''}`, 'aria-selected': String(filter === f), onclick: () => { filter = f; rerender(); } }, `${label} (${rows.filter((r) => statuses.includes(r.status)).length})`)))),
+        h('button', { role: 'tab', class: `tab ${filter === f ? 'active' : ''}`, 'aria-selected': String(filter === f), onclick: () => { filter = f; part = PART; rerender(); } }, `${label} (${rows.filter((r) => statuses.includes(r.status)).length})`)))),
       shown.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'fill-table bill-table' },
         h('thead', null, h('tr', null, h('th', null, 'From'), h('th', { class: 'num' }, 'Total'), withLines ? h('th', null, 'Line in the tracker') : null, h('th', null, 'Payment'))),
-        h('tbody', null, shown.map(({ bill: b, status }) => h('tr', null,
+        h('tbody', null, shown.slice(0, part).map(({ bill: b, status }) => h('tr', null,
           h('td', null, h('a', { class: 'strong', href: `#/bills/${encodeURIComponent(b.id)}`, title: 'Open to change or delete' }, b.supplier),
             h('span', { class: 'pay-sub' }, [day(b.date), word(b) + (b.number ? ` ${b.number}` : '')].join(', ')),
             b.what ? h('span', { class: 'pay-sub' }, b.what) : null),
           h('td', { class: 'num' }, money(b.total, b.currency), b.gst ? h('span', { class: 'pay-sub' }, `GST ${money(b.gst, b.currency)}`) : null),
           withLines ? h('td', null, lineSelect(b.line, `Line for ${b.supplier}, ${day(b.date)}`, (v) => { setLine(b, v, paymentFor(b, payments)); void save().then(rerender); })) : null,
-          h('td', null, paymentCell(b, status, payments, rerender))))))) : h('p', { class: 'muted' }, 'Nothing here.'),
+          h('td', null, paymentCell(b, status, payments, taken, rerender))))))) : h('p', { class: 'muted' }, 'Nothing here.'),
+      shown.length > part ? h('div', { class: 'actions fill-actions' }, h('button', { class: 'button small', onclick: () => { part += PART; rerender(); } }, `Show ${Math.min(PART, shown.length - part)} more`), h('span', { class: 'muted' }, `${part} of ${shown.length} shown, newest first`)) : null,
       note('Bills and receipts do not add amounts to the Monthly tracker: the bank payment does, so nothing is counted twice. Something paid in cash or with a personal card is in no statement, so type it in the tracker yourself if it is a company cost.')),
     unprovedCard);
 }

@@ -46,7 +46,7 @@ describe('finding the payment behind a bill', () => {
     // Nothing tells them apart, so at most the person decides; never both on one payment.
     const keys = bills.flatMap((b) => (b.paid?.how === 'bank' ? [b.paid.key] : []));
     expect(new Set(keys).size).toBe(keys.length);
-    expect(new Set(allPayments([bank]).map((p) => p.key)).size).toBe(2);
+    expect(new Set(allPayments([bank]).list.map((p) => p.key)).size).toBe(2);
   });
 
   it('puts a monthly subscription on the right month', () => {
@@ -81,7 +81,7 @@ describe('finding the payment behind a bill', () => {
 
 describe('where a bill stands', () => {
   it('tells late, to pay, and paid without a trace', () => {
-    const s = (b: Bill) => statusOf(b, [], '2026-10-01');
+    const s = (b: Bill) => statusOf(b, allPayments([]), '2026-10-01');
     expect(s(bill('A', '2026-09-01', '1', { type: 'bill', due: '2026-09-30' }))).toBe('overdue');
     expect(s(bill('A', '2026-09-01', '1', { type: 'bill', due: '2026-10-01' }))).toBe('to-pay');
     expect(s(bill('A', '2026-09-01', '1', { type: 'bill' }))).toBe('to-pay');
@@ -145,7 +145,7 @@ describe('the Monthly tracker counts the money once', () => {
   it('a sales invoice never fills the tracker', () => {
     const sale = file('Invoice', [tx('2026-09-10', 'Clinic, 20 casts', '900')], { document: true });
     expect(fillProblem(pack, sale)).toBe('document');
-    expect(allPayments([sale])).toEqual([]);
+    expect(allPayments([sale]).list).toEqual([]);
   });
 
   it('vague wording with two receipts keeps its two lines, and teaches nothing for later', () => {

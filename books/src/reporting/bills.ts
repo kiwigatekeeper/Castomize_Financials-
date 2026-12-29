@@ -29,9 +29,49 @@ export function paymentsOf(file: TransactionsDataset): Payment[] {
   });
 }
 
+const cents = (amount: string | Money) => (typeof amount === 'string' ? Money.of(amount) : amount).round().toString();
+
+/** Payments laid out so that years of them can be searched quickly: by name, by exact amount, and by date. */
+export class Payments {
+  /** In date order. */
+  readonly list: Payment[];
+  private byKey = new Map<string, Payment>();
+  private byAmount = new Map<string, Payment[]>();
+  private words = new Map<Payment, string>();
+
+  constructor(files: TransactionsDataset[]) {
+    this.list = files.flatMap(paymentsOf).sort((a, b) => a.row.date.localeCompare(b.row.date));
+    for (const p of this.list) {
+      this.byKey.set(p.key, p);
+      const c = cents(p.row.amount);
+      const same = this.byAmount.get(c);
+      if (same) same.push(p); else this.byAmount.set(c, [p]);
+    }
+  }
+
+  get(key: string): Payment | null { return this.byKey.get(key) ?? null; }
+  withAmount(amount: Money): Payment[] { return this.byAmount.get(cents(amount)) ?? []; }
+
+  /** Dates included. The list is in date order, so the first one is found by halving. */
+  between(from: string, to: string): Payment[] {
+    let low = 0;
+    let high = this.list.length;
+    while (low < high) { const mid = (low + high) >> 1; if (this.list[mid]!.row.date < from) low = mid + 1; else high = mid; }
+    let end = low;
+    while (end < this.list.length && this.list[end]!.row.date <= to) end++;
+    return this.list.slice(low, end);
+  }
+
+  text(p: Payment): string {
+    let t = this.words.get(p);
+    if (t === undefined) this.words.set(p, t = flat(p.row.description));
+    return t;
+  }
+}
+
 /** Lines of account statements. A single sales invoice is not one. */
-export function allPayments(datasets: Dataset[]): Payment[] {
-  return datasets.filter((d): d is TransactionsDataset => d.kind === 'transactions' && !d.document).flatMap(paymentsOf);
+export function allPayments(datasets: Dataset[]): Payments {
+  return new Payments(datasets.filter((d): d is TransactionsDataset => d.kind === 'transactions' && !d.document));
 }
 
 export function billsByPayment(bills: Bill[]): Map<string, Bill[]> {
@@ -53,7 +93,10 @@ const COMMON = new Set(['pte', 'ltd', 'llp', 'llc', 'inc', 'sdn', 'bhd', 'co', '
 
 /** Does the bank's wording name this supplier, or quote the bill's number? */
 export function namesSupplier(bill: Bill, description: string): boolean {
-  const text = flat(description);
+  return namedIn(bill, flat(description));
+}
+
+function namedIn(bill: Bill, text: string): boolean {
   const squeezed = text.replace(/ /g, '');
   const number = flat(bill.number).replace(/ /g, '');
   if (number.length >= 4 && /\d/.test(number) && squeezed.includes(number)) return true;
@@ -67,18 +110,25 @@ export function namesSupplier(bill: Bill, description: string): boolean {
 
 export interface Candidate { payment: Payment; exact: boolean; named: boolean; apart: number }
 
-/** Payments that could settle a bill, best first. Another currency on the statement means the amount cannot be compared, only the name. */
-export function candidates(bill: Bill, payments: Payment[], taken: Set<string>): Candidate[] {
+const shift = (iso: string, by: number) => new Date(Date.parse(iso) + by * DAY).toISOString().slice(0, 10);
+
+/**
+ * Payments that could settle a bill, best first. Another currency on the statement means
+ * the amount cannot be compared, only the name. exactOnly skips payments of other amounts.
+ */
+export function candidates(bill: Bill, payments: Payments, taken: Set<string>, exactOnly = false): Candidate[] {
   const amount = Money.of(bill.total).negated();
   const last = bill.due && bill.due > bill.date ? bill.due : bill.date;
-  return payments
-    .filter((p) => !taken.has(p.key) && !Money.of(p.row.amount).isZero() && Money.of(p.row.amount).isNegative() === amount.isNegative())
-    // A payment can come a little before the bill (a deposit, a card booking) and well after it is due.
-    .filter((p) => days(bill.date, p.row.date) >= -7 && days(last, p.row.date) <= 90)
+  // A payment can come a little before the bill (a deposit, a card booking) and well after it is due.
+  const from = shift(bill.date, -7);
+  const to = shift(last, 90);
+  const sign = amount.isNegative();
+  return (exactOnly ? payments.withAmount(amount).filter((p) => p.row.date >= from && p.row.date <= to) : payments.between(from, to))
+    .filter((p) => !taken.has(p.key) && p.row.amount.startsWith('-') === sign && !Money.of(p.row.amount).isZero())
     .map((payment) => ({
       payment,
       exact: (payment.file.currency ?? 'SGD') === bill.currency && Money.of(payment.row.amount).equals(amount),
-      named: namesSupplier(bill, payment.row.description),
+      named: namedIn(bill, payments.text(payment)),
       apart: Math.abs(days(bill.type === 'bill' ? last : bill.date, payment.row.date)),
     }))
     .filter((c) => c.exact || c.named)
@@ -90,9 +140,8 @@ export function takenBy(bills: Bill[], except?: Bill): Set<string> {
   return new Set(bills.filter((b) => b !== except && b.paid?.how === 'bank').map((b) => (b.paid as { key: string }).key));
 }
 
-export function paymentFor(bill: Bill, payments: Payment[]): Payment | null {
-  const paid = bill.paid;
-  return paid?.how === 'bank' ? payments.find((p) => p.key === paid.key) ?? null : null;
+export function paymentFor(bill: Bill, payments: Payments): Payment | null {
+  return bill.paid?.how === 'bank' ? payments.get(bill.paid.key) : null;
 }
 
 /**
@@ -100,20 +149,25 @@ export function paymentFor(bill: Bill, payments: Payment[]): Payment | null {
  * the supplier, with no second payment like it. Anything less is only proposed.
  * Returns the bills it matched.
  */
-export function matchBills(bills: Bill[], payments: Payment[]): Bill[] {
+export function matchBills(bills: Bill[], payments: Payments): Bill[] {
   const open = bills.filter((b) => b.paid === undefined || (b.paid.how === 'bank' && !paymentFor(b, payments)));
   for (const b of open) delete b.paid;
   const done: Bill[] = [];
+  const taken = takenBy(bills);
+  const twins = new Map<string, Bill[]>();
+  const twinKey = (b: Bill) => `${cents(b.total)}|${flat(b.supplier)}`;
+  for (const b of open) twins.set(twinKey(b), [...(twins.get(twinKey(b)) ?? []), b]);
   for (const b of open) {
-    const sure = candidates(b, payments, takenBy(bills)).filter((c) => c.exact && c.named);
+    const sure = candidates(b, payments, taken, true).filter((c) => c.exact && c.named);
     // The same subscription month after month: the closest date decides, if it is clearly closest.
     const [first, second] = sure;
     if (!first || (second && (first.apart > 10 || second.apart - first.apart < 10))) continue;
     // Two open bills after the same payment: a person decides.
-    const rival = open.some((o) => o !== b && !o.paid && Money.of(o.total).equals(Money.of(b.total)) && flat(o.supplier) === flat(b.supplier)
-      && candidates(o, payments, takenBy(bills)).some((c) => c.exact && c.named && c.payment.key === first.payment.key && c.apart <= first.apart));
+    const rival = twins.get(twinKey(b))!.some((o) => o !== b && !o.paid
+      && candidates(o, payments, taken, true).some((c) => c.exact && c.named && c.payment.key === first.payment.key && c.apart <= first.apart));
     if (rival) continue;
     settle(b, first.payment);
+    taken.add(first.payment.key);
     done.push(b);
   }
   return done;
@@ -135,7 +189,7 @@ export function setLine(bill: Bill, line: string | null | undefined, payment: Pa
 
 export type BillStatus = 'paid' | 'other' | 'overdue' | 'to-pay' | 'not-found';
 
-export function statusOf(bill: Bill, payments: Payment[], today: string): BillStatus {
+export function statusOf(bill: Bill, payments: Payments, today: string): BillStatus {
   if (paymentFor(bill, payments)) return 'paid';
   if (bill.paid?.how === 'other') return 'other';
   if (bill.type === 'receipt') return 'not-found';
@@ -155,7 +209,7 @@ export function usualLine(supplier: string, bills: Bill[]): string | null | unde
 }
 
 /** Money that left an account with no bill or receipt behind it. Transfers and loans don't need one. */
-export function withoutBill(bills: Bill[], payments: Payment[]): Payment[] {
+export function withoutBill(bills: Bill[], payments: Payments): Payment[] {
   const taken = takenBy(bills);
-  return payments.filter((p) => Money.of(p.row.amount).isNegative() && p.row.line !== null && !taken.has(p.key)).sort((a, b) => b.row.date.localeCompare(a.row.date));
+  return payments.list.filter((p) => p.row.line !== null && !taken.has(p.key) && Money.of(p.row.amount).isNegative()).reverse();
 }
