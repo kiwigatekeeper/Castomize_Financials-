@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 · menu on the right
+
+- On a computer the menu is a list down the right side of the page, and stays in view while you scroll. Every page is visible at once, under its group (Statements, This year, Books), so there are no more drop-down lists. Resting the mouse on a page shows its description.
+- The *Edit figures* switch, the "Unsaved changes" marker and the edit mode message sit under the list.
+- Below 1000 px wide (phones, tablets, small windows) the menu is still one button with the current section, now on the right; the *Edit figures* switch moves to the left.
+
 ## 0.9.0 · read PDFs and photos with Claude
 
 - **Read it with Claude**: drop a PDF or a photo (bank or card statement, receipt, bill, invoice, another company's P&L) on Import a file. With your own Claude API key, press *Send to Claude*: that one file is read and comes back as a table, which goes through the usual check page before anything is kept.

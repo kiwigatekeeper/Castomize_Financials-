@@ -7,6 +7,8 @@ import { searchBox, syncSearch } from './search';
  * The frame around every page: logo, search, menu, Edit switch. It is built once
  * and stays on screen; moving between sections only updates it (the highlight
  * slides, the right item lights up), so nothing flickers.
+ * On a computer the menu is a list down the right side of the page. On narrower
+ * screens it is one button, also on the right, that opens the same list.
  */
 
 export interface NavItem { path: string; label: string; hint?: string }
@@ -52,62 +54,27 @@ interface Shell {
 
 let shell: Shell | null = null;
 
-// ---------- drop-down groups ----------
-
-let closeTimer: number | undefined;
-
-function setOpen(group: HTMLElement, open: boolean): void {
-  if (open) document.querySelectorAll<HTMLElement>('.nav-group.open').forEach((g) => { if (g !== group) setOpen(g, false); });
-  group.classList.toggle('open', open);
-  group.querySelector('.nav-group-button')?.setAttribute('aria-expanded', String(open));
-}
+/** Wide enough for the menu to sit beside the page. The same width is used in styles.css. */
+const SIDE_MENU = '(min-width: 1000px)';
 
 export function closeMenus(): void {
-  document.querySelectorAll<HTMLElement>('.nav-group.open').forEach((g) => setOpen(g, false));
   document.querySelectorAll<HTMLElement>('.nav-menu.open').forEach((m) => {
     m.classList.remove('open');
     m.querySelector('.nav-menu-button')?.setAttribute('aria-expanded', 'false');
   });
 }
 
-function groupView(g: NavGroup, i: number): HTMLElement {
-  const id = `nav-drop-${i}`;
-  let openedByHover = 0;
-  const group = h('div', { class: 'nav-group', 'data-paths': g.items.map((x) => x.path).join(' ') },
-    h('button', {
-      class: 'nav-item nav-group-button', 'aria-expanded': 'false', 'aria-haspopup': 'true', 'aria-controls': id,
-      onclick: () => {
-        const open = group.classList.contains('open');
-        // A click right after the mouse opened it keeps it open instead of closing it again.
-        setOpen(group, !open || Date.now() - openedByHover < 450);
-      },
-      onkeydown: (e: Event) => {
-        if ((e as KeyboardEvent).key === 'ArrowDown') { e.preventDefault(); setOpen(group, true); group.querySelector<HTMLElement>('.nav-drop-item')?.focus(); }
-      },
-    }, g.label, h('span', { class: 'chevron', 'aria-hidden': 'true' })),
-    h('div', { class: 'nav-dropdown', id, role: 'menu' },
-      g.items.map((item) => h('a', {
-        class: 'nav-drop-item', role: 'menuitem', href: `#/${item.path}`, 'data-path': item.path,
-        onkeydown: (e: Event) => {
-          const k = (e as KeyboardEvent).key;
-          if (k !== 'ArrowDown' && k !== 'ArrowUp') return;
-          e.preventDefault();
-          const all = [...group.querySelectorAll<HTMLElement>('.nav-drop-item')];
-          const at = all.indexOf(e.currentTarget as HTMLElement);
-          all[(at + (k === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus();
-        },
-      }, h('span', { class: 'nav-drop-label' }, item.label), item.hint ? h('span', { class: 'nav-drop-hint' }, item.hint) : null))));
-  // With a mouse, the list opens on hover and closes shortly after the pointer leaves.
-  group.addEventListener('pointerenter', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    window.clearTimeout(closeTimer);
-    if (!group.classList.contains('open')) { setOpen(group, true); openedByHover = Date.now(); }
-  });
-  group.addEventListener('pointerleave', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    closeTimer = window.setTimeout(() => setOpen(group, false), 220);
-  });
-  return group;
+// ---------- side menu ----------
+
+const sideLink = (item: NavItem) => h('a', { class: 'nav-item', href: `#/${item.path}`, 'data-path': item.path, title: item.hint }, item.label);
+
+/** Every page in one list, under the heading of its group. */
+function sideMenu(): HTMLElement {
+  return h('div', { class: 'nav-links' },
+    h('span', { class: 'nav-indicator still', 'aria-hidden': 'true' }),
+    NAV.map((e) => (isGroup(e)
+      ? h('div', { class: 'nav-section', role: 'group', 'aria-label': e.label }, h('span', { class: 'nav-heading', 'aria-hidden': 'true' }, e.label), e.items.map(sideLink))
+      : sideLink(e))));
 }
 
 // ---------- phone menu ----------
@@ -137,10 +104,10 @@ function phoneMenu(): HTMLElement {
 function movePill(nav: HTMLElement, animate: boolean): void {
   const links = nav.querySelector<HTMLElement>('.nav-links');
   const pill = nav.querySelector<HTMLElement>('.nav-indicator');
-  if (!links || !pill || links.offsetParent === null) return; // the bar is hidden on phones
+  if (!links || !pill || links.offsetParent === null) return; // the list is hidden on narrow screens
   const target = links.querySelector<HTMLElement>('.nav-item.active');
   if (!target) { pill.style.opacity = '0'; return; }
-  // Measured against the menu itself, because items inside a group sit in their own box.
+  // Measured against the menu itself, because items inside a section sit in their own box.
   const box = links.getBoundingClientRect();
   const r = target.getBoundingClientRect();
   pill.classList.toggle('still', !animate || pill.style.opacity !== '1');
@@ -175,9 +142,7 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
 
   const nav = h('nav', { class: 'topnav', 'aria-label': 'Main' },
     h('div', { class: 'topnav-inner' },
-      h('div', { class: 'nav-links' },
-        h('span', { class: 'nav-indicator still', 'aria-hidden': 'true' }),
-        NAV.map((e, i) => (isGroup(e) ? groupView(e, i) : h('a', { class: 'nav-item', href: `#/${e.path}`, 'data-path': e.path }, e.label)))),
+      sideMenu(),
       phoneMenu(),
       unsaved,
       editSwitch),
@@ -185,18 +150,19 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
 
   const main = h('main');
   const footer = h('footer', { class: 'footer' }, 'Books keeps your figures in this browser only. Download a backup in Books, Data & settings.');
-  root.replaceChildren(masthead, nav, main, footer);
+  root.replaceChildren(masthead, h('div', { class: 'layout' }, nav, main), footer);
+
+  /** Puts the highlight on the current page, and tells sticky bars how much room the menu takes at the top. */
+  const place = (animate: boolean) => {
+    const beside = window.matchMedia(SIDE_MENU).matches;
+    document.documentElement.style.setProperty('--nav-h', beside ? '0px' : `${nav.offsetHeight}px`);
+    movePill(nav, animate);
+  };
 
   let lastPath = '';
   const update = (path: string, fallbackLabel: string) => {
-    // Menu: the item (or group) holding the current section lights up.
-    nav.querySelectorAll<HTMLElement>('.nav-links > .nav-item, .nav-group').forEach((el) => {
-      const on = el.matches('.nav-group') ? (el.dataset.paths ?? '').split(' ').includes(path) : el.dataset.path === path;
-      const item = el.matches('.nav-group') ? el.querySelector<HTMLElement>('.nav-group-button')! : el;
-      item.classList.toggle('active', on);
-      if (el.matches('a')) { if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); }
-    });
-    nav.querySelectorAll<HTMLElement>('.nav-drop-item, .nav-menu-list a').forEach((a) => {
+    // Menu: the current page lights up, in the side list and in the phone list.
+    nav.querySelectorAll<HTMLElement>('.nav-item, .nav-menu-list a').forEach((a) => {
       const on = a.dataset.path === path;
       a.classList.toggle('active', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -213,20 +179,19 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
     unsaved.hidden = !app.dirty;
     syncSearch();
 
-    document.documentElement.style.setProperty('--nav-h', `${nav.offsetHeight}px`);
-    movePill(nav, lastPath !== '' && lastPath !== path);
+    place(lastPath !== '' && lastPath !== path);
     lastPath = path;
   };
 
   // Keep the highlight in place when the window changes size.
   let frame = 0;
-  window.addEventListener('resize', () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => movePill(nav, false)); });
+  window.addEventListener('resize', () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => place(false)); });
   // Choosing a section, tapping elsewhere or pressing Escape closes any open list.
   window.addEventListener('hashchange', closeMenus);
-  document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.nav-group, .nav-menu')) closeMenus(); });
+  document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.nav-menu')) closeMenus(); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    const open = document.querySelector<HTMLElement>('.nav-group.open, .nav-menu.open');
+    const open = document.querySelector<HTMLElement>('.nav-menu.open');
     if (!open) return;
     closeMenus();
     open.querySelector<HTMLElement>('button')?.focus();
