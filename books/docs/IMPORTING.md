@@ -55,8 +55,19 @@ Imported files stay in the browser like everything else. Each one becomes figure
 Statements, receipts, bills, invoices and P&Ls that only exist as a PDF or a picture (JPEG, PNG, WebP or GIF; HEIC photos must be exported as JPEG first).
 
 1. **Add your Claude API key once**, under Data & settings or on Import a file. It is kept in this browser only (not in backups, not on GitHub) and sent only to the Claude API.
-2. **Drop the file and press *Send to Claude*.** Only that file is sent. Large photos are scaled down first. A PDF can be up to 30 MB; a very long statement is better split by month.
+2. **Drop the file and press *Send to Claude*.** That file is sent and nothing else; if it is a statement, step 5 then sends its payments. Large photos are scaled down first. A PDF can be up to 30 MB; a very long statement is better split by month.
 3. **Claude returns a table**: a list of dated amounts (date, description, category, money in, money out, balance; a receipt or bill is one line) or a table of figures by period. It is asked to copy figures exactly, never to estimate them, and to say in a note what it left out or could not read.
 4. **You check it** on the usual page, with a warning to compare it with the original, then import it like any spreadsheet. A statement of an account you already imported (same name) is offered as an addition to it, duplicates skipped.
+5. **A statement goes on to the Monthly tracker** (section 5).
 
 After each read, the tokens used and the cost at list price are shown and kept in History. The request uses API version 2026-10-21 and JSON structured outputs; see `src/import/claude.ts`.
+
+## 5. From a statement to the Monthly tracker
+
+Works for any imported list of dated amounts (Excel, CSV, PDF or photo) in the tracker's currency, for the months the tracker has. The YTD / projections workbook must be loaded first, because it gives the tracker its months and lines.
+
+1. **Each payment gets a line.** Claude proposes them (it receives the payments of this file and the names of the tracker's lines, no saved figure), or you choose by hand. *Not income or a cost* leaves a payment out: transfers between your accounts, loans, card repayments, tax payments. The same wording gets the same line in later files.
+2. **The sums by month are shown next to the tracker's figures.** Empty cells are ticked. A cell that already has a figure, or a closed month, is not: choose *Replace the figure* or *Add to the figure*. The month-end balance is offered as cash when the running balance follows the amounts.
+3. **Put the figures in.** The version before is kept in Data & settings, History.
+
+Opened again, a file only offers what is new. The calculation is in `src/reporting/fill.ts`.

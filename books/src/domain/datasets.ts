@@ -164,6 +164,8 @@ export interface ImportedTransaction {
   amount: string;
   balance: string | null;
   category: string | null;
+  /** The Monthly tracker line it belongs to. null = not income or a cost (a transfer, a loan). Missing = not decided yet. */
+  line?: string | null;
 }
 
 export interface ImportedPeriod { key: string; label: string; months: number | null }
@@ -180,7 +182,17 @@ interface DatasetBase {
 }
 
 /** A list of dated amounts: bank statements, card statements, expense lists, invoice lists. */
-export interface TransactionsDataset extends DatasetBase { kind: 'transactions'; rows: ImportedTransaction[] }
+export interface TransactionsDataset extends DatasetBase {
+  kind: 'transactions';
+  rows: ImportedTransaction[];
+  /**
+   * What this file has put in the Monthly tracker, by "month|line": its own amount, and the
+   * tracker's figure right after. When the tracker shows another figure since, the note no longer counts.
+   */
+  filled?: Record<string, { amount: string; after: string }>;
+  /** What Claude pointed out about the payments when it matched them. */
+  noticed?: { points: string[]; model: string; at: string };
+}
 
 /** A table of lines by period: a P&L, a budget, KPIs by month. */
 export interface TableDataset extends DatasetBase { kind: 'table'; periods: ImportedPeriod[]; lines: ImportedLine[] }

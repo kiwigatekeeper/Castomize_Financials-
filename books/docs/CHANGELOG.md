@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0 · fill the Monthly tracker from a bank statement
+
+- **Fill the Monthly tracker**: after a bank or card statement is imported, each payment is matched to a line of the tracker (by Claude, or by hand), added up by month, and shown next to the tracker's figures. Only the figures you tick are written.
+- A PDF or photo read by Claude goes straight on to this page. For an Excel or CSV statement, open it under Books, Import a file and press *Fill the Monthly tracker*.
+- Claude only chooses lines; the app does all the sums. Payments it is unsure of are left for you, and what is not income or a cost (transfers, loans, card repayments) is left out.
+- **Checks**: the running balance is followed line by line to catch a misread amount; a figure you typed or a closed month is never ticked by itself; the same file, or the same statement imported twice, is not counted twice.
+- *What Claude noticed*: up to five short remarks on the payments, such as one made twice.
+- Choices are remembered: the same wording gets the same line next time, without asking Claude.
+- The version before each fill is kept in History, with a *Restore* button.
+- What is sent: the payments of that file and the names of the tracker's lines. Never the figures saved in Books.
+
 ## 0.11.0 · coloured drop-down sections in the menu
 
 - Each main section of the menu has its own soft colour: Snapshot sand, Statements grey-blue, This year light clay, Pipeline dusty rose, Books grey-lilac. The colours are used in the menu only; the pages look the same as before.

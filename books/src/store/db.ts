@@ -7,8 +7,8 @@ import type { NegativeStyle } from '../reporting/format';
 
 /**
  * Local-first storage. Everything lives in this browser's IndexedDB, on this
- * computer only. Nothing is sent anywhere (the built page blocks all network
- * requests). Use Data → Download backup to keep a copy, and to move computers.
+ * computer only. The built page can reach the Claude API and nothing else, and
+ * only for a file the person chooses to send. Use Data → Download backup to keep a copy, and to move computers.
  */
 
 export interface Settings {
@@ -100,6 +100,13 @@ export async function saveState(state: SavedState): Promise<void> {
 export async function saveCustomViews(views: CustomView[]): Promise<void> {
   const stored = await loadState();
   stored.customViews = views;
+  await saveState(stored);
+}
+
+/** Saves only the imported files, for the same reason. */
+export async function saveDatasets(datasets: Dataset[]): Promise<void> {
+  const stored = await loadState();
+  stored.datasets = datasets;
   await saveState(stored);
 }
 

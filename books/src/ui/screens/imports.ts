@@ -12,6 +12,8 @@ import { claudeQueue, commit, queue, reguess, sendToClaude, takeFiles, type Clau
 import { CLAUDE_TYPES, costText, modelLabel } from '../../import/claude';
 import { claudeSettings, maskKey } from '../../store/claude-settings';
 import { claudeKeyCard } from '../claude-key';
+import { fillProblem } from '../../reporting/fill';
+import { fillCard, fillScreen, matchWhenOpened } from './fill';
 
 /**
  * "Import a file": bring in any Excel or CSV file, or a PDF or photo read by
@@ -174,7 +176,11 @@ function wizard(p: Pending, rerender: () => void): HTMLElement {
         onclick: async () => {
           const id = await commit(p);
           queue.shift();
-          if (queue.length) rerender(); else location.hash = `#/imports/${encodeURIComponent(id)}`;
+          // A statement read by Claude goes on to the Monthly tracker, as announced before it was sent.
+          const ds = app.state.datasets.find((d) => d.id === id);
+          const fills = Boolean(p.readBy) && ds?.kind === 'transactions' && fillProblem(app.state.pack, ds) === null;
+          if (fills) matchWhenOpened(id);
+          if (queue.length) rerender(); else location.hash = `#/imports/${encodeURIComponent(id)}${fills ? '/fill' : ''}`;
         },
       }, 'Import'),
       h('button', { class: 'button', onclick: () => set(() => { queue.shift(); }) }, 'Cancel'),
@@ -230,7 +236,7 @@ function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
     card(null, fileLine,
       job.status === 'failed' ? note(job.error ?? 'Claude could not read this file.', 'warn') : null,
       h('p', null, `${modelLabel(s.model)} will read it and turn it into a table. You then check every line before anything is kept.`),
-      note('Only this file is sent to Anthropic to be read, with your key. Nothing else leaves this browser: not your figures, not your other files.'),
+      note(`This file is sent to Anthropic to be read, with your key.${app.state.pack?.months.length ? ' If it is a bank or card statement, its payments are then matched to your Monthly tracker: for that, the names of your tracker’s lines are sent too.' : ''} The figures saved in Books and your other files are never sent.`),
       h('div', { class: 'actions' },
         h('button', { class: 'button primary', onclick: send }, job.status === 'failed' ? 'Try again' : 'Send to Claude'),
         h('button', { class: 'button', onclick: remove }, job.status === 'failed' ? 'Remove this file' : 'Cancel'),
@@ -262,7 +268,7 @@ function overview(rerender: () => void): HTMLElement {
     card('Bring in any spreadsheet',
       dropZone(rerender),
       claudeSettings().key
-        ? h('p', { class: 'muted small-print' }, `Excel and CSV files are read here, in your browser. PDFs and photos are read by ${modelLabel(claudeSettings().model)} with your key (${maskKey(claudeSettings().key)}): only that file is sent, after you press Send to Claude. Change it under Data & settings.`)
+        ? h('p', { class: 'muted small-print' }, `Excel and CSV files are read here, in your browser. PDFs and photos are read by ${modelLabel(claudeSettings().model)} with your key (${maskKey(claudeSettings().key)}), after you press Send to Claude. Change it under Data & settings.`)
         : h('p', { class: 'muted small-print' }, 'Excel and CSV files are read here, in your browser. To read PDFs and photos, add a Claude API key below.')),
     claudeSettings().key ? null : claudeKeyCard(rerender),
     ds.length ? card('Your imported files',
@@ -376,12 +382,17 @@ function datasetScreen(id: string, rerender: () => void): HTMLElement {
       h('a', { class: 'button small', href: '#/imports' }, 'Import another file'),
       h('button', { class: 'button small danger', onclick: async () => { await remove(d); location.hash = '#/imports'; } }, 'Delete this file')));
   return page(d.name, h('a', { class: 'button small', href: '#/imports' }, 'All imported files'),
+    d.kind === 'transactions' ? fillCard(d) : null,
     ...(d.kind === 'transactions' ? transactionsView(d, rerender) : tableView(d)),
     settings);
 }
 
 export function importsScreen(rerender: () => void, param = ''): HTMLElement {
-  if (param) return datasetScreen(param, rerender);
+  if (param.endsWith('/fill')) {
+    const ds = app.state.datasets.find((d): d is TransactionsDataset => d.kind === 'transactions' && `${d.id}/fill` === param);
+    if (ds) return fillScreen(ds, rerender);
+  }
+  if (param) return datasetScreen(param.replace(/\/fill$/, ''), rerender);
   const p = queue[0];
   if (p) return wizard(p, rerender);
   const job = claudeQueue[0];
