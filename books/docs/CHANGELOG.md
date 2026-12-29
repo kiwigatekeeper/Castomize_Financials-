@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 · coloured drop-down sections in the menu
+
+- Each main section of the menu has its own soft colour: Snapshot sand, Statements grey-blue, This year light clay, Pipeline dusty rose, Books grey-lilac. The colours are used in the menu only; the pages look the same as before.
+- Statements, This year and Books are drop-downs: click one and its pages open underneath. Going to a page opens its section by itself. Several sections can be open at once.
+- The current page is shown in black. If its section is closed, the section's header is shown in black instead.
+- Phones and small windows get the same coloured sections behind the menu button, and the button takes the colour of the current section.
+
 ## 0.10.0 · menu on the right
 
 - On a computer the menu is a list down the right side of the page, and stays in view while you scroll. Every page is visible at once, under its group (Statements, This year, Books), so there are no more drop-down lists. Resting the mouse on a page shows its description.

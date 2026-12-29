@@ -7,32 +7,38 @@ import { searchBox, syncSearch } from './search';
  * The frame around every page: logo, search, menu, Edit switch. It is built once
  * and stays on screen; moving between sections only updates it (the highlight
  * slides, the right item lights up), so nothing flickers.
- * On a computer the menu is a list down the right side of the page. On narrower
- * screens it is one button, also on the right, that opens the same list.
+ * On a computer the menu runs down the right side of the page. On narrower
+ * screens it is one button, also on the right, that opens the same menu.
+ * Each main section has its own colour (its "tone"), used in the menu only; a
+ * section with several pages drops them down underneath when it is clicked.
  */
 
+/** Colours a section can take. The values are the tokens at the top of styles.css. */
+type Tone = 'yellow' | 'blue' | 'orange' | 'pink' | 'lilac';
+
 export interface NavItem { path: string; label: string; hint?: string }
-export interface NavGroup { label: string; items: NavItem[] }
-export type NavEntry = NavItem | NavGroup;
+export interface NavPage extends NavItem { tone: Tone }
+export interface NavGroup { label: string; tone: Tone; items: NavItem[] }
+export type NavEntry = NavPage | NavGroup;
 
 export const NAV: NavEntry[] = [
-  { path: 'home', label: 'Snapshot' },
+  { path: 'home', label: 'Snapshot', tone: 'yellow' },
   {
-    label: 'Statements', items: [
+    label: 'Statements', tone: 'blue', items: [
       { path: 'statements', label: 'Financial statements', hint: 'Income statement, balance sheet, cash flow' },
       { path: 'custom', label: 'My statements', hint: 'Your own figures side by side' },
     ],
   },
   {
-    label: 'This year', items: [
+    label: 'This year', tone: 'orange', items: [
       { path: 'ytd', label: 'Year to date', hint: 'Results so far this year' },
       { path: 'outlook', label: 'Outlook', hint: 'Next quarter and its assumptions' },
       { path: 'monthly', label: 'Monthly tracker', hint: 'Each month, actual against projection' },
     ],
   },
-  { path: 'pipeline', label: 'Pipeline' },
+  { path: 'pipeline', label: 'Pipeline', tone: 'pink' },
   {
-    label: 'Books', items: [
+    label: 'Books', tone: 'lilac', items: [
       { path: 'imports', label: 'Import a file', hint: 'Any Excel or CSV: bank statements, P&Ls, lists' },
       { path: 'ledger', label: 'Ledger', hint: 'Journals and trial balance' },
       { path: 'health', label: 'Health check', hint: 'Every total checked again' },
@@ -44,7 +50,8 @@ export const NAV: NavEntry[] = [
 const isGroup = (e: NavEntry): e is NavGroup => 'items' in e;
 /** Every section in menu order (used to know whether a move goes right or left). */
 export const MENU_ORDER: string[] = NAV.flatMap((e) => (isGroup(e) ? e.items.map((i) => i.path) : [e.path]));
-const labelOf = (path: string) => NAV.flatMap((e) => (isGroup(e) ? e.items : [e])).find((i) => i.path === path)?.label;
+const labelOf = (path: string) => NAV.flatMap((e): NavItem[] => (isGroup(e) ? e.items : [e])).find((i) => i.path === path)?.label;
+const toneOf = (path: string): Tone => NAV.find((e) => (isGroup(e) ? e.items.some((i) => i.path === path) : e.path === path))?.tone ?? 'yellow';
 
 interface Shell {
   nav: HTMLElement;
@@ -64,17 +71,39 @@ export function closeMenus(): void {
   });
 }
 
-// ---------- side menu ----------
+// ---------- the coloured sections (the same in the side menu and the phone menu) ----------
 
-const sideLink = (item: NavItem) => h('a', { class: 'nav-item', href: `#/${item.path}`, 'data-path': item.path, title: item.hint }, item.label);
+/** Opens or closes one section. The others stay as they are, so nothing jumps under the mouse. */
+function setOpen(section: HTMLElement, open: boolean): void {
+  section.classList.toggle('open', open);
+  section.querySelector('.nav-head')!.setAttribute('aria-expanded', String(open));
+  markHead(section);
+}
 
-/** Every page in one list, under the heading of its group. */
-function sideMenu(): HTMLElement {
-  return h('div', { class: 'nav-links' },
-    h('span', { class: 'nav-indicator still', 'aria-hidden': 'true' }),
-    NAV.map((e) => (isGroup(e)
-      ? h('div', { class: 'nav-section', role: 'group', 'aria-label': e.label }, h('span', { class: 'nav-heading', 'aria-hidden': 'true' }, e.label), e.items.map(sideLink))
-      : sideLink(e))));
+/** While a section is closed, its header stands in for the current page inside it. */
+function markHead(section: HTMLElement): void {
+  const head = section.querySelector<HTMLElement>('button.nav-head');
+  if (!head) return;
+  const on = !section.classList.contains('open') && section.querySelector('a.active') !== null;
+  head.classList.toggle('active', on);
+  if (on) head.setAttribute('aria-current', 'true'); else head.removeAttribute('aria-current');
+}
+
+const pageLink = (item: NavItem, extra = '') => h('a', { class: `nav-item${extra}`, href: `#/${item.path}`, 'data-path': item.path, title: item.hint }, item.label);
+
+function sections(idPrefix: string, onToggle: () => void): HTMLElement[] {
+  return NAV.map((e, i) => {
+    if (!isGroup(e)) return h('div', { class: 'nav-section', 'data-tone': e.tone }, pageLink(e, ' nav-head'));
+    const id = `${idPrefix}-${i}`;
+    const section = h('div', { class: 'nav-section', 'data-tone': e.tone },
+      h('button', {
+        class: 'nav-item nav-head', id: `${id}-head`, 'aria-expanded': 'false', 'aria-controls': id,
+        onclick: () => { setOpen(section, !section.classList.contains('open')); onToggle(); },
+      }, e.label, h('span', { class: 'chevron', 'aria-hidden': 'true' })),
+      h('div', { class: 'nav-drop', id, role: 'group', 'aria-labelledby': `${id}-head` },
+        h('div', { class: 'nav-drop-pages' }, e.items.map((item) => pageLink(item)))));
+    return section;
+  });
 }
 
 // ---------- phone menu ----------
@@ -92,28 +121,32 @@ function phoneMenu(): HTMLElement {
     h('span', { class: 'burger', 'aria-hidden': 'true' }, h('span'), h('span'), h('span')),
     h('span', { class: 'nav-menu-current' }),
     h('span', { class: 'chevron', 'aria-hidden': 'true' })),
-    h('ul', { id: 'nav-menu-list', class: 'nav-menu-list' },
-      NAV.flatMap((e) => (isGroup(e)
-        ? [h('li', { class: 'nav-menu-heading', role: 'presentation' }, e.label), ...e.items.map((i) => h('li', null, h('a', { href: `#/${i.path}`, 'data-path': i.path, class: 'nav-menu-sub' }, i.label)))]
-        : [h('li', null, h('a', { href: `#/${e.path}`, 'data-path': e.path }, e.label))]))));
+    h('div', { id: 'nav-menu-list', class: 'nav-menu-list' }, sections('nav-phone', () => {})));
   return box;
 }
 
 // ---------- the sliding highlight ----------
 
+let pillAt = '';
+
 function movePill(nav: HTMLElement, animate: boolean): void {
   const links = nav.querySelector<HTMLElement>('.nav-links');
   const pill = nav.querySelector<HTMLElement>('.nav-indicator');
-  if (!links || !pill || links.offsetParent === null) return; // the list is hidden on narrow screens
-  const target = links.querySelector<HTMLElement>('.nav-item.active');
-  if (!target) { pill.style.opacity = '0'; return; }
-  // Measured against the menu itself, because items inside a section sit in their own box.
+  if (!links || !pill || links.offsetParent === null) return; // the side menu is hidden on narrow screens
+  const target = links.querySelector<HTMLElement>('button.nav-head.active') ?? links.querySelector<HTMLElement>('a.active');
+  if (!target) { pill.style.opacity = '0'; pillAt = ''; return; }
+  // Measured against the menu itself, because pages sit in the box of their section.
   const box = links.getBoundingClientRect();
   const r = target.getBoundingClientRect();
+  // On a header it reaches 1px into the outline, so no sliver of the section's colour shows around it.
+  const o = target.matches('.nav-head') ? 1 : 0;
+  const at = [r.left - box.left - o, r.top - box.top - o, r.width + 2 * o, r.height + 2 * o].map((n) => `${n.toFixed(1)}px`);
+  if (at.join() === pillAt) return; // already there, or on its way
+  pillAt = at.join();
   pill.classList.toggle('still', !animate || pill.style.opacity !== '1');
-  pill.style.transform = `translate(${r.left - box.left}px, ${r.top - box.top}px)`;
-  pill.style.width = `${r.width}px`;
-  pill.style.height = `${r.height}px`;
+  pill.style.transform = `translate(${at[0]}, ${at[1]})`;
+  pill.style.width = at[2]!;
+  pill.style.height = at[3]!;
   void pill.offsetWidth;
   pill.style.opacity = '1';
   pill.classList.remove('still');
@@ -140,9 +173,12 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
   const band = h('div', { class: 'edit-band', role: 'status', hidden: true },
     h('div', { class: 'edit-band-inner' }, 'Edit mode: click a figure to change it. Costs are negative numbers. Every change is kept in History, under Books, Data & settings.'));
 
-  const nav = h('nav', { class: 'topnav', 'aria-label': 'Main' },
+  const links = h('div', { class: 'nav-links' },
+    h('span', { class: 'nav-indicator still', 'aria-hidden': 'true' }),
+    sections('nav-side', () => movePill(nav, true)));
+  const nav: HTMLElement = h('nav', { class: 'topnav', 'aria-label': 'Main' },
     h('div', { class: 'topnav-inner' },
-      sideMenu(),
+      links,
       phoneMenu(),
       unsaved,
       editSwitch),
@@ -161,14 +197,21 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
 
   let lastPath = '';
   const update = (path: string, fallbackLabel: string) => {
-    // Menu: the current page lights up, in the side list and in the phone list.
-    nav.querySelectorAll<HTMLElement>('.nav-item, .nav-menu-list a').forEach((a) => {
+    // Menu: the current page lights up, in the side menu and in the phone menu.
+    nav.querySelectorAll<HTMLElement>('a.nav-item').forEach((a) => {
       const on = a.dataset.path === path;
       a.classList.toggle('active', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    nav.querySelectorAll<HTMLElement>('.nav-section').forEach((section) => {
+      // Arriving on a page opens its section. A redraw of the same page leaves the menu as it was.
+      if (path !== lastPath && section.querySelector('.nav-drop a.active')) setOpen(section, true);
+      markHead(section);
+    });
     nav.querySelector('.nav-menu-current')!.textContent = labelOf(path) ?? fallbackLabel;
-    nav.querySelector('.nav-menu-button')!.setAttribute('aria-label', `Menu, current section: ${labelOf(path) ?? fallbackLabel}`);
+    const phoneButton = nav.querySelector<HTMLElement>('.nav-menu-button')!;
+    phoneButton.setAttribute('aria-label', `Menu, current section: ${labelOf(path) ?? fallbackLabel}`);
+    phoneButton.dataset.tone = toneOf(path);
     exportButton.classList.toggle('primary', path === 'report');
 
     // Edit switch, its band, and the unsaved marker.
@@ -186,7 +229,9 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
   // Keep the highlight in place when the window changes size.
   let frame = 0;
   window.addEventListener('resize', () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => place(false)); });
-  // Choosing a section, tapping elsewhere or pressing Escape closes any open list.
+  // A section opening or closing pushes the ones below it: the highlight follows.
+  new ResizeObserver(() => movePill(nav, false)).observe(links);
+  // Choosing a page, tapping elsewhere or pressing Escape closes any open list.
   window.addEventListener('hashchange', closeMenus);
   document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.nav-menu')) closeMenus(); });
   document.addEventListener('keydown', (e) => {
