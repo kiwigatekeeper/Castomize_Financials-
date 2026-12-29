@@ -131,7 +131,7 @@ export async function takeFiles(files: FileList | File[]): Promise<boolean> {
       } else if (ext === 'xls') {
         toast(`${file.name}: this is the old Excel format. Open it in Excel and save it as .xlsx or CSV, then drop it again.`, 'error');
       } else {
-        toast(`${file.name}: Books reads Excel (.xlsx), CSV, PDF and JPEG, PNG or WebP pictures.`, 'error');
+        toast(`${file.name}: Financials reads Excel (.xlsx), CSV, PDF and JPEG, PNG or WebP pictures.`, 'error');
       }
     } catch (e) {
       toast(`${file.name}: ${(e as Error).message}`, 'error');
@@ -256,7 +256,7 @@ export async function sendToClaude(job: ClaudeJob, changed: () => void): Promise
     queue.push(p);
     const cost = costText(model, res.inputTokens, res.outputTokens);
     await addLog({ kind: 'import', summary: `${modelLabel(model)} read ${job.file.name}: ${res.inputTokens.toLocaleString('en')} tokens in, ${res.outputTokens.toLocaleString('en')} out${cost ? ` (${cost})` : ''}` });
-    if (!location.hash.startsWith('#/imports')) toast(`Claude has read ${job.file.name}. Check it under Books, Import a file.`);
+    if (!location.hash.startsWith('#/imports')) toast(`Claude has read ${job.file.name}. Check it under Financials, Import a file.`);
   } catch (e) {
     job.status = 'failed';
     job.error = e instanceof ClaudeError ? e.message : `Something went wrong: ${(e as Error).message}`;

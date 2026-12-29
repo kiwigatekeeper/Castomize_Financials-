@@ -209,7 +209,7 @@ function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
 
   if (!s.key) {
     return page('Read it with Claude', null,
-      card(null, fileLine, note('This file is a PDF or a picture. Books reads those with Claude, using your own API key. Add the key once, below.'),
+      card(null, fileLine, note('This file is a PDF or a picture. Financials reads those with Claude, using your own API key. Add the key once, below.'),
         h('div', { class: 'actions' }, h('button', { class: 'button', onclick: remove }, 'Cancel'), more)),
       claudeKeyCard(rerender));
   }
@@ -236,7 +236,7 @@ function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
     card(null, fileLine,
       job.status === 'failed' ? note(job.error ?? 'Claude could not read this file.', 'warn') : null,
       h('p', null, `${modelLabel(s.model)} will read it and turn it into a table. You then check every line before anything is kept.`),
-      note(`This file is sent to Anthropic to be read, with your key.${app.state.pack?.months.length ? ' If it is a bank or card statement, its payments are then matched to your Monthly tracker: for that, the names of your tracker’s lines are sent too.' : ''} The figures saved in Books and your other files are never sent.`),
+      note(`This file is sent to Anthropic to be read, with your key.${app.state.pack?.months.length ? ' If it is a bank or card statement, its payments are then matched to your Monthly tracker: for that, the names of your tracker’s lines are sent too.' : ''} The figures saved in Financials and your other files are never sent.`),
       h('div', { class: 'actions' },
         h('button', { class: 'button primary', onclick: send }, job.status === 'failed' ? 'Try again' : 'Send to Claude'),
         h('button', { class: 'button', onclick: remove }, job.status === 'failed' ? 'Remove this file' : 'Cancel'),
@@ -363,7 +363,7 @@ function tableView(d: TableDataset): HTMLElement[] {
 
 function datasetScreen(id: string, rerender: () => void): HTMLElement {
   const d = app.state.datasets.find((x) => x.id === id);
-  if (!d) return page('File not found', null, emptyState('This imported file is not here', 'It may have been deleted. The list of imported files is under Books, Import a file.', { label: 'Imported files', href: '#/imports' }));
+  if (!d) return page('File not found', null, emptyState('This imported file is not here', 'It may have been deleted. The list of imported files is under Financials, Import a file.', { label: 'Imported files', href: '#/imports' }));
   const settings = card('About this file',
     h('div', { class: 'form-grid' },
       h('label', null, 'Name', h('input', {

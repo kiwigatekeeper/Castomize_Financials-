@@ -67,6 +67,8 @@ export const emptyState = (): SavedState => ({
   layouts: [],
 });
 
+// The app was called Books until 0.12.1. This name, the 'books-backup' format and the 'books.…' keys stay as they
+// are: changing them would hide the figures already saved in a browser and refuse older backups.
 const DB_NAME = 'books';
 let dbPromise: Promise<IDBPDatabase> | null = null;
 

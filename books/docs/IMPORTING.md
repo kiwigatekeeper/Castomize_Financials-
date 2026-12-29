@@ -1,6 +1,6 @@
 # Importing workbooks
 
-Drop files on **Books → Import a file** (or on **Data & settings**). The two Castomize workbooks below are recognised by their sheet names and imported straight away. Any other Excel (.xlsx) or CSV file goes through the check described at the end.
+Drop files on **Financials → Import a file** (or on **Data & settings**). The two Castomize workbooks below are recognised by their sheet names and imported straight away. Any other Excel (.xlsx) or CSV file goes through the check described at the end.
 
 ## 1. Financial statements
 

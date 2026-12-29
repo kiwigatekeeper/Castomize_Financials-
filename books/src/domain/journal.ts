@@ -69,7 +69,7 @@ export function validateJournal(
     errors.push(`Date "${draft.date}" is not a valid YYYY-MM-DD date.`);
   }
   if (lockDate && draft.date <= lockDate) {
-    errors.push(`The books are locked up to ${lockDate}. Change the lock date in Settings to post on ${draft.date}.`);
+    errors.push(`The financials are locked up to ${lockDate}. Change the lock date in Settings to post on ${draft.date}.`);
   }
   if (draft.lines.length < 2) errors.push('A journal needs at least two lines.');
 

@@ -54,13 +54,13 @@ export function claudeKeyCard(changed: () => void, opts: { compact?: boolean } =
         : keyForm(),
       h('div', { class: 'form-grid' }, modelSelect()),
       opts.compact ? null : h('ul', { class: 'small-print key-facts' },
-        h('li', null, 'Create a key in the ', h('a', { href: 'https://platform.claude.com/', target: '_blank', rel: 'noopener noreferrer' }, 'Claude Console'), ', under API keys. A key made just for Books can be revoked there at any time.'),
+        h('li', null, 'Create a key in the ', h('a', { href: 'https://platform.claude.com/', target: '_blank', rel: 'noopener noreferrer' }, 'Claude Console'), ', under API keys. A key made just for Financials can be revoked there at any time.'),
         h('li', null, 'The key stays in this browser. It is not in backups, not on GitHub and not sent anywhere except to Claude.'),
-        h('li', null, 'Only the file you choose is sent, when you press a button that says so. To match its payments, the names of your Monthly tracker lines are sent too. The figures saved in Books never leave this browser.'),
+        h('li', null, 'Only the file you choose is sent, when you press a button that says so. To match its payments, the names of your Monthly tracker lines are sent too. The figures saved in Financials never leave this browser.'),
         h('li', null, 'Each read is billed to that API account: usually a few cents for a statement. The exact use is shown after each read.')),
     ].filter((x): x is HTMLDivElement | HTMLUListElement => x !== null));
   };
   fill();
   return card('Read PDFs and photos with Claude', body,
-    s.key ? null : note('Without a key, Books reads Excel and CSV files only.'));
+    s.key ? null : note('Without a key, Financials reads Excel and CSV files only.'));
 }

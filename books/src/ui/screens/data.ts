@@ -63,7 +63,7 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
           type: 'date', value: s.lockDate ?? '',
           onchange: async (e: Event) => {
             s.lockDate = (e.target as HTMLInputElement).value || null;
-            await persist({ kind: 'settings', summary: s.lockDate ? `Books locked up to ${s.lockDate}` : 'Lock date removed' });
+            await persist({ kind: 'settings', summary: s.lockDate ? `Financials locked up to ${s.lockDate}` : 'Lock date removed' });
             toast(s.lockDate ? `Locked up to ${s.lockDate}` : 'Lock date removed');
           },
         }))));
@@ -75,7 +75,7 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
       if (!file) return;
       try {
         const data: unknown = JSON.parse(await file.text());
-        if (!isBackup(data)) throw new Error('This is not a Books backup file.');
+        if (!isBackup(data)) throw new Error('This is not a Financials backup file.');
         if (!confirmTyped('Restoring replaces everything in this browser with the backup.', 'RESTORE')) return;
         await restoreBackup(data);
         await boot();
@@ -120,13 +120,13 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
       loaded.length ? h('ul', { class: 'loaded' }, loaded.map((l) => h('li', null, '✓ ', l))) : h('p', { class: 'muted' }, 'Nothing loaded yet.'),
       importWarnings.length ? h('details', null, h('summary', null, `${importWarnings.length} import notes`), h('ul', null, importWarnings.map((w) => h('li', null, w)))) : null),
     card('Backup',
-      h('p', null, 'Your books live only in this browser. Download a backup regularly and keep it somewhere safe and private (it contains all your figures).'),
+      h('p', null, 'Your financials live only in this browser. Download a backup regularly and keep it somewhere safe and private (it contains all your figures).'),
       h('div', { class: 'actions' },
         h('button', {
           class: 'button primary',
           onclick: async () => {
             const backup = await exportBackup();
-            download(`books-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2));
+            download(`financials-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2));
           },
         }, 'Download backup'),
         h('label', { class: 'button', for: 'backup-input' }, 'Restore from backup…', backupInput))),

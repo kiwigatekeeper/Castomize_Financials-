@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1 · Books is now called Financials
+
+- The app's name, the menu section and every message say *Financials* instead of *Books*. Older entries below keep the old name.
+- Backups are now saved as `financials-backup-<date>.json`. Older `books-backup-…` files can still be restored.
+- The names used to store data in the browser did not change, so saved figures and the Claude API key are still there.
+
 ## 0.12.0 · fill the Monthly tracker from a bank statement
 
 - **Fill the Monthly tracker**: after a bank or card statement is imported, each payment is matched to a line of the tracker (by Claude, or by hand), added up by month, and shown next to the tracker's figures. Only the figures you tick are written.

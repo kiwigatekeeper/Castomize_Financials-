@@ -10,6 +10,7 @@ private/
 *.csv
 *.pdf
 books-backup-*.json
+financials-backup-*.json
 
 # Editors and OS
 .DS_Store

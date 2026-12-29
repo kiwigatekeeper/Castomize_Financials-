@@ -25,9 +25,9 @@ jobs:
 
       - name: Make sure no spreadsheet, export or backup was committed
         run: |
-          if git ls-files | grep -Eiq '\.(xlsx|xlsm|xls|csv|pdf)$|books-backup-|^private/'; then
+          if git ls-files | grep -Eiq '\.(xlsx|xlsm|xls|csv|pdf)$|books-backup-|financials-backup-|^private/'; then
             echo "::error::A data file is in the repository. Remove it (git rm --cached <file>) before pushing."
-            git ls-files | grep -Ei '\.(xlsx|xlsm|xls|csv|pdf)$|books-backup-|^private/'
+            git ls-files | grep -Ei '\.(xlsx|xlsm|xls|csv|pdf)$|books-backup-|financials-backup-|^private/'
             exit 1
           fi
 

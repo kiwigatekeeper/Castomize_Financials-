@@ -1,8 +1,8 @@
-# 📒 Books
+# 📒 Financials
 
-**Your company's books and investor numbers, on a website that keeps your figures in your own browser.**
+**Your company's financials and investor numbers, on a website that keeps your figures in your own browser.**
 
-Books reads your Excel workbooks (financial statements, year-to-date figures, projections, monthly tracker, pipeline). It adds every total up again itself, and tells you where the numbers disagree. You can change any assumption and see the effect at once. It also starts a proper double-entry ledger from your last balance sheet.
+Financials reads your Excel workbooks (financial statements, year-to-date figures, projections, monthly tracker, pipeline). It adds every total up again itself, and tells you where the numbers disagree. You can change any assumption and see the effect at once. It also starts a proper double-entry ledger from your last balance sheet.
 
 ---
 
@@ -10,7 +10,7 @@ Books reads your Excel workbooks (financial statements, year-to-date figures, pr
 
 1. **GitHub only ever gets the code.** Spreadsheets, backups and anything in `private/` are ignored by Git. A check on GitHub also refuses any push that contains one.
 2. **Your figures live only in your browser** (IndexedDB, on this computer). They are never uploaded.
-3. **The built site can reach one address only: the Claude API.** Its security policy (`connect-src https://api.anthropic.com`) blocks every other request. Nothing goes there unless you add your own API key and press *Send to Claude* on a PDF or photo; then that one file is sent to be read. To match the payments of a statement to your Monthly tracker, those payments and the names of the tracker's lines are sent too. The figures saved in Books, your backups and your other files are never sent. Someone opening the site on another computer sees an empty app, not your numbers.
+3. **The built site can reach one address only: the Claude API.** Its security policy (`connect-src https://api.anthropic.com`) blocks every other request. Nothing goes there unless you add your own API key and press *Send to Claude* on a PDF or photo; then that one file is sent to be read. To match the payments of a statement to your Monthly tracker, those payments and the names of the tracker's lines are sent too. The figures saved in Financials, your backups and your other files are never sent. Someone opening the site on another computer sees an empty app, not your numbers.
 
 > Because data stays in one browser, **use Data → Download backup** regularly, and keep that file somewhere private.
 
@@ -45,7 +45,7 @@ npm run build    # creates dist/index.html
    ```bash
    git init
    git add .
-   git commit -m "Books v0.1"
+   git commit -m "Financials v0.1"
    git branch -M main
    git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPO.git
    git push -u origin main
@@ -53,7 +53,7 @@ npm run build    # creates dist/index.html
 
 3. On GitHub, open the **Actions** tab: a green tick means it type-checked, all tests passed and it built. Each run keeps the built page under **Artifacts → books-site**.
 
-Before each commit, look at the **Source Control** panel: you should never see `.xlsx`, `.csv` or `books-backup-…json` files in the list.
+Before each commit, look at the **Source Control** panel: you should never see `.xlsx`, `.csv` or `financials-backup-…json` files in the list.
 
 ### Optional: publish as a website
 

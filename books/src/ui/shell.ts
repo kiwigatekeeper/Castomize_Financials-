@@ -38,7 +38,7 @@ export const NAV: NavEntry[] = [
   },
   { path: 'pipeline', label: 'Pipeline', tone: 'pink' },
   {
-    label: 'Books', tone: 'lilac', items: [
+    label: 'Financials', tone: 'lilac', items: [
       { path: 'imports', label: 'Import a file', hint: 'Any Excel or CSV: bank statements, P&Ls, lists' },
       { path: 'ledger', label: 'Ledger', hint: 'Journals and trial balance' },
       { path: 'health', label: 'Health check', hint: 'Every total checked again' },
@@ -159,7 +159,7 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
   const exportButton = h('a', { class: 'button small export-button', href: '#/report' }, 'Export PDF');
   const masthead = h('header', { class: 'masthead' },
     h('a', { class: 'logo-sticker', href: '#/home', title: 'Back to the snapshot' }, h('img', { src: logoUrl, alt: 'Castomize', width: 207, height: 30 })),
-    h('span', { class: 'app-name' }, 'Books'),
+    h('span', { class: 'app-name' }, 'Financials'),
     searchBox(),
     h('div', { class: 'masthead-end' },
       h('span', { class: 'local-badge', title: 'Your figures are stored only in this browser. A file is sent to Claude only when you press a button that says so.' }, 'Only on this computer'),
@@ -171,7 +171,7 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
   }, h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-label' }, 'Edit figures'));
   const unsaved = h('span', { class: 'unsaved', title: 'You have unsaved changes', hidden: true }, '● Unsaved changes');
   const band = h('div', { class: 'edit-band', role: 'status', hidden: true },
-    h('div', { class: 'edit-band-inner' }, 'Edit mode: click a figure to change it. Costs are negative numbers. Every change is kept in History, under Books, Data & settings.'));
+    h('div', { class: 'edit-band-inner' }, 'Edit mode: click a figure to change it. Costs are negative numbers. Every change is kept in History, under Financials, Data & settings.'));
 
   const links = h('div', { class: 'nav-links' },
     h('span', { class: 'nav-indicator still', 'aria-hidden': 'true' }),
@@ -185,7 +185,7 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
     band);
 
   const main = h('main');
-  const footer = h('footer', { class: 'footer' }, 'Books keeps your figures in this browser only. Download a backup in Books, Data & settings.');
+  const footer = h('footer', { class: 'footer' }, 'Financials keeps your figures in this browser only. Download a backup in Financials, Data & settings.');
   root.replaceChildren(masthead, h('div', { class: 'layout' }, nav, main), footer);
 
   /** Puts the highlight on the current page, and tells sticky bars how much room the menu takes at the top. */
