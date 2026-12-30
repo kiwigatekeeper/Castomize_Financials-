@@ -6,9 +6,9 @@ import {
 } from '../import/any';
 import { readXlsx } from '../import/xlsx';
 import {
-  CLAUDE_TYPES, ClaudeError, costText, MAX_IMAGE_BYTES, MAX_IMAGE_EDGE, MAX_PDF_BYTES, modelLabel, readWithClaude, TX_COLUMNS,
-  type ClaudeResult,
+  CLAUDE_TYPES, ClaudeError, MAX_PDF_BYTES, modelLabel, TX_COLUMNS, usageText, type ClaudeResult,
 } from '../import/claude';
+import { readFile } from '../import/reading';
 import { CURRENCIES } from '../reporting/format';
 import { usualLine } from '../reporting/bills';
 import { claudeSettings } from '../store/claude-settings';
@@ -21,6 +21,8 @@ import { toast } from './dom';
  * workbooks are recognised and imported as before; any other Excel or CSV file
  * waits on the "Import a file" page until its layout is confirmed.
  */
+
+export interface ReadBy { model: string; inputTokens: number; outputTokens: number; notes: string; check?: ClaudeResult['read']['check'] }
 
 export interface Pending {
   fileName: string;
@@ -41,7 +43,7 @@ export interface Pending {
   /** One invoice the company issued: kept as a file, never put in the Monthly tracker. */
   document?: boolean;
   /** Set when Claude read the file (a PDF or a photo). */
-  readBy?: { model: string; inputTokens: number; outputTokens: number; notes: string };
+  readBy?: ReadBy;
 }
 
 /** A PDF or photo waiting to be sent to Claude, being read, or that could not be read. */
@@ -49,8 +51,12 @@ export interface ClaudeJob {
   file: File;
   status: 'waiting' | 'reading' | 'failed';
   error?: string;
+  /** The last try was cut by something that passes, such as a busy service. */
+  passing?: boolean;
   startedAt?: number;
   written?: number;
+  /** What is happening right now, when there is more to say than "reading". */
+  stage?: string;
   abort?: AbortController;
 }
 
@@ -62,7 +68,7 @@ export interface BillDraft {
   bills: Bill[];
   /** The photo itself, to compare with. */
   picture: string | null;
-  readBy: { model: string; inputTokens: number; outputTokens: number; notes: string };
+  readBy: ReadBy;
 }
 
 export const billQueue: BillDraft[] = [];
@@ -199,34 +205,6 @@ export async function commit(p: Pending): Promise<string> {
 
 // ---------- reading a PDF or a photo with Claude ----------
 
-function base64Of(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(',')[1] ?? '');
-    r.onerror = () => reject(new Error('The file could not be opened.'));
-    r.readAsDataURL(blob);
-  });
-}
-
-/** Big phone photos are scaled down (the API would do it anyway) so the upload stays small and quick. */
-async function prepareImage(file: File, mediaType: string): Promise<{ blob: Blob; mediaType: string }> {
-  let bitmap: ImageBitmap;
-  try { bitmap = await createImageBitmap(file); } catch { throw new ClaudeError('This picture could not be opened. Save it as a JPEG or PNG and try again.'); }
-  const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
-  if (scale === 1 && file.size <= MAX_IMAGE_BYTES) { bitmap.close(); return { blob: file, mediaType }; }
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
-  if (!blob) throw new ClaudeError('This picture could not be prepared for sending.');
-  return { blob, mediaType: 'image/jpeg' };
-}
-
 /** Turns Claude's table into a file to check, with the columns already set. */
 function pendingFromClaude(fileName: string, model: string, res: ClaudeResult): Pending {
   const { read } = res;
@@ -241,9 +219,9 @@ function pendingFromClaude(fileName: string, model: string, res: ClaudeResult): 
   p.currency = read.currency && CURRENCIES[read.currency] ? read.currency : guessCurrency(read.grid);
   p.name = read.title || baseName(fileName);
   p.remember = false;
-  const same = app.state.datasets.find((d) => d.kind === 'transactions' && !d.document && !p.document && d.name.toLowerCase() === p.name.toLowerCase());
+  const same = app.state.datasets.find((d) => d.kind === 'transactions' && !d.document && !p.document && d.name.toLowerCase() === p.name.toLowerCase() && d.currency === p.currency);
   if (p.kind === 'transactions' && same) p.target = same.id;
-  p.readBy = { model, inputTokens: res.inputTokens, outputTokens: res.outputTokens, notes: read.notes };
+  p.readBy = { model, inputTokens: res.inputTokens, outputTokens: res.outputTokens, notes: read.notes, check: read.check };
   return p;
 }
 
@@ -272,27 +250,28 @@ function draftFromClaude(file: File, model: string, res: ClaudeResult): BillDraf
 export async function sendToClaude(job: ClaudeJob, changed: () => void): Promise<void> {
   const { key, model } = claudeSettings();
   if (!key) return;
-  const ext = job.file.name.split('.').pop()?.toLowerCase() ?? '';
   const abort = new AbortController();
-  Object.assign(job, { status: 'reading', error: undefined, startedAt: Date.now(), written: 0, abort });
+  const again = job.passing === true;
+  Object.assign(job, { status: 'reading', error: undefined, passing: undefined, startedAt: Date.now(), written: 0, stage: undefined, abort });
   changed();
   try {
-    const declared = CLAUDE_TYPES[ext]!;
-    const { blob, mediaType } = declared === 'application/pdf' ? { blob: job.file as Blob, mediaType: declared } : await prepareImage(job.file, declared);
-    const res = await readWithClaude({
-      key, model, signal: abort.signal,
-      file: { name: job.file.name, mediaType, base64: await base64Of(blob), company: companyName() === 'Your company' ? undefined : companyName() },
-      onProgress: (written) => { job.written = written; },
+    const results = await readFile({
+      file: job.file, signal: abort.signal, again,
+      company: companyName() === 'Your company' ? undefined : companyName(),
+      onProgress: (written, stage) => { job.written = written; job.stage = stage; },
     });
-    if (res.read.kind === 'bill') billQueue.push(draftFromClaude(job.file, model, res));
-    else queue.push(pendingFromClaude(job.file.name, model, res));
+    for (const res of results) {
+      if (res.read.kind === 'bill') billQueue.push(draftFromClaude(job.file, model, res));
+      else queue.push(pendingFromClaude(job.file.name, model, res));
+    }
     claudeQueue.splice(claudeQueue.indexOf(job), 1);
-    const cost = costText(model, res.inputTokens, res.outputTokens);
-    await addLog({ kind: 'import', summary: `${modelLabel(model)} read ${job.file.name}: ${res.inputTokens.toLocaleString('en')} tokens in, ${res.outputTokens.toLocaleString('en')} out${cost ? ` (${cost})` : ''}` });
+    const usage = usageText(model, results.reduce((n, r) => n + r.inputTokens, 0), results.reduce((n, r) => n + r.outputTokens, 0));
+    await addLog({ kind: 'import', summary: `${modelLabel(model)} read ${job.file.name}${usage ? `: ${usage}` : ''}` });
     if (!location.hash.startsWith('#/imports')) toast(`Claude has read ${job.file.name}. Check it under Financials, Import a file.`);
   } catch (e) {
     job.status = 'failed';
     job.error = e instanceof ClaudeError ? e.message : `Something went wrong: ${(e as Error).message}`;
+    job.passing = e instanceof ClaudeError && e.passing;
   } finally {
     job.abort = undefined;
     changed();

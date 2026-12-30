@@ -10,6 +10,7 @@ import { addLog, saveBills } from '../../store/db';
 import { app } from '../app';
 import { card, emptyState, kpi, note, page, parseFigure } from '../components';
 import { h, toast } from '../dom';
+import { confirmBox } from '../host';
 import { billQueue, claudeQueue, newBill, queue, type BillDraft } from '../importing';
 
 /**
@@ -175,7 +176,7 @@ function editScreen(id: string, rerender: () => void): HTMLElement {
         stored ? h('button', {
           class: 'button danger',
           onclick: async () => {
-            if (!window.confirm(`Delete the ${word(b)} from ${b.supplier}? The bank payment stays.`)) return;
+            if (!(await confirmBox(`Delete the ${word(b)} from ${b.supplier}? The bank payment stays.`))) return;
             app.state.bills = app.state.bills.filter((x) => x !== stored);
             await save();
             await addLog({ kind: 'edit', summary: `Deleted the ${word(b)} from ${b.supplier}, ${money(b.total, b.currency)}` });

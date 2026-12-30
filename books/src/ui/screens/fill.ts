@@ -1,6 +1,7 @@
 import type { ManagementPack, TransactionsDataset } from '../../domain/datasets';
 import { Money } from '../../domain/money';
-import { ClaudeError, costText, matchWithClaude, MAX_PAYMENTS, modelLabel } from '../../import/claude';
+import { ClaudeError, MAX_PAYMENTS, modelLabel, usageText } from '../../import/claude';
+import { matchLines } from '../../import/reading';
 import {
   after, applyFill, checkBalances, fillProblem, inTracker, paymentGroups, planFill, reuseMatches, sharedLines,
   type FillMode, type FillRow, type PaymentGroup,
@@ -11,6 +12,7 @@ import { addLog, saveBills, saveDatasets } from '../../store/db';
 import { app, persist } from '../app';
 import { card, moneyCell, note, page } from '../components';
 import { h, toast } from '../dom';
+import { words } from '../words';
 
 /**
  * "Fill the Monthly tracker": from an imported statement to the tracker, in two
@@ -69,8 +71,8 @@ async function matchPayments(d: TransactionsDataset, rerender: () => void): Prom
   jobs.set(d.id, job);
   changed();
   try {
-    const res = await matchWithClaude({
-      key, model, signal: job.abort.signal,
+    const res = await matchLines({
+      signal: job.abort.signal,
       lines: pack.lines.map((l) => ({ id: l.id, label: l.label, kind: l.kind, group: l.kind === 'cost' ? l.costCategory : l.revenueType })),
       payments: groups.map((g) => ({ description: g.description, direction: g.direction, entries: g.rows.map((t) => ({ date: t.date, amount: Money.of(t.amount).abs().toString() })) })),
     });
@@ -86,8 +88,8 @@ async function matchPayments(d: TransactionsDataset, rerender: () => void): Prom
     now.noticed = { points: res.points, model, at: new Date().toISOString() };
     orders.delete(d.id);
     await saveDatasets(app.state.datasets);
-    const cost = costText(model, res.inputTokens, res.outputTokens);
-    await addLog({ kind: 'import', summary: `${modelLabel(model)} matched the payments of “${d.name}”: ${res.inputTokens.toLocaleString('en')} tokens in, ${res.outputTokens.toLocaleString('en')} out${cost ? ` (${cost})` : ''}` });
+    const usage = usageText(model, res.inputTokens, res.outputTokens);
+    await addLog({ kind: 'import', summary: `${modelLabel(model)} matched the payments of “${d.name}”${usage ? `: ${usage}` : ''}` });
     jobs.delete(d.id);
   } catch (e) {
     job.status = 'failed';
@@ -108,12 +110,12 @@ function matchBlock(d: TransactionsDataset, undecided: number, rerender: () => v
   }
   if (!undecided) return null;
   const asked = d.noticed !== undefined && !job;
-  if (!s.key) return note(h('span', null, 'Choose a line for each payment below. With a Claude API key, Claude can propose them: add it under ', h('a', { href: '#/data' }, 'Data & settings'), '.'));
+  if (!s.key) return note(h('span', null, words.matchNotReady[0], words.matchNotReady[1] ? h('a', { href: '#/data' }, words.matchNotReady[1]) : null, words.matchNotReady[2]));
   return h('div', { class: 'fill-block' },
     asked ? h('p', null, `Claude left ${plural(undecided, 'payment')} for you to decide: choose ${undecided === 1 ? 'its line' : 'their lines'} below.`) : null,
     job?.status === 'failed' ? note(job.error ?? 'Claude could not match these payments.', 'warn') : null,
     h('div', { class: 'actions' }, h('button', { class: `button ${asked ? 'small' : 'primary'}`, onclick: () => void matchPayments(d, rerender) }, job ? 'Try again' : asked ? 'Ask Claude again' : `Match ${plural(undecided, 'payment')} with Claude`)),
-    h('p', { class: 'muted small-print' }, 'Sends these payments (description, date, amount) and the names of your tracker’s lines to Anthropic, with your key. The figures in your tracker are not sent. You can also choose every line by hand.'));
+    h('p', { class: 'muted small-print' }, words.matchSends));
 }
 
 // ---------- step 1: a line for each payment ----------

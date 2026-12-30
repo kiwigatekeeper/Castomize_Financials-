@@ -8,13 +8,14 @@ import {
 import { app } from '../app';
 import { card, chart, checkBadge, emptyState, group, kpi, note, page, palette, toNumber } from '../components';
 import { h } from '../dom';
+import { words } from '../words';
 
 export function homeScreen(): HTMLElement {
   const { pack, historical } = app.state;
   if (!pack && !historical) {
     return page('Welcome', null, emptyState(
       'No numbers yet. Feed me a spreadsheet!',
-      'Load your financial statements and your YTD / projections workbook. They are read right here in your browser and never leave this computer.',
+      words.welcome,
       { label: 'Load spreadsheets', href: '#/data' }));
   }
 

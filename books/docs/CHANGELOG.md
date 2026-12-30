@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.0 · a copy that runs inside Claude, without an API key
+
+- **Second build, `npm run build:claude`.** The same app as a private Claude page. PDFs and photos are read on the person's own Claude plan; there is no key to add. The public site's build is unchanged in what it does.
+- **Where the figures are:** in the person's own Claude account (the part of the page's store that only they can read), compressed and cut into small documents. A label says *Saved privately*, *Saving…*, *Not saved* or *Changed elsewhere*; two windows cannot silently overwrite each other.
+- **PDFs become pictures in the browser** (pdf.js). A scanned page is cut into two sharp strips between lines and turned upright first; a PDF with its own text gives that text too.
+- One file can hold several accounts or currencies: each becomes its own list.
+- When a statement prints its opening and closing balances, the lines are added up and compared with them.
+- Questions and downloads use the page's own windows; *Export PDF* gives one file that opens in any browser and prints.
+- Backups move between the two versions both ways.
+- Fixed in both: a blank page after each sideways page of the PDF report; a list in another currency is never added to a list of the same name.
+- How it is built: files named `*.claude.ts` take the place of their neighbour in that build only (`claude-build.ts`).
+
 ## 0.13.1 · Bills & receipts stays quick with years of files
 
 - With 1,500 receipts and 12,000 payments the page took more than 20 seconds to open; it now takes about half a second. The matching rules did not change.

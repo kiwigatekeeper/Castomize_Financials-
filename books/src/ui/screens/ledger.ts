@@ -9,6 +9,7 @@ import { postJournal } from '../../store/db';
 import { app, persist, reloadJournals } from '../app';
 import { card, moneyCell, note, page, table } from '../components';
 import { h, toast } from '../dom';
+import { askText, confirmBox } from '../host';
 
 /** A sensible first guess for each balance-sheet line; you can change every one. */
 const GUESSES: [RegExp, string][] = [
@@ -95,7 +96,7 @@ export function ledgerScreen(rerender: () => void): HTMLElement {
           if (!result.draft) return;
           const errors = validateJournal(result.draft, chart, settings.lockDate ?? undefined);
           if (errors.length) { toast(errors[0]!, 'error'); return; }
-          if (!window.confirm(`Post opening balances dated ${date}? Posted journals cannot be edited, only reversed.`)) return;
+          if (!(await confirmBox(`Post opening balances dated ${date}? Posted journals cannot be edited, only reversed.`))) return;
           const j = await postJournal(result.draft);
           await persist({ kind: 'post', summary: `Posted J-${pad(j.number)}: ${j.narration}` });
           await reloadJournals();
@@ -121,7 +122,7 @@ export function ledgerScreen(rerender: () => void): HTMLElement {
             : h('button', {
                 class: 'button small ghost',
                 onclick: async () => {
-                  const reason = window.prompt(`Why reverse J-${pad(j.number)}? (kept in the journal)`);
+                  const reason = await askText(`Why reverse J-${pad(j.number)}? (kept in the journal)`);
                   if (!reason) return;
                   const draft = buildReversal(j, j.date, reason);
                   const errors = validateJournal(draft, chart, settings.lockDate ?? undefined);

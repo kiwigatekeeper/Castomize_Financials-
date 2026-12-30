@@ -4,6 +4,7 @@ import { saveCustomViews, type CustomView } from '../../store/db';
 import { allMetrics, app, hasData } from '../app';
 import { card, chart, emptyState, note, page } from '../components';
 import { clear, h, toast } from '../dom';
+import { confirmBox } from '../host';
 import { BASIS_COLOUR, fmtMetric } from './metric';
 
 /**
@@ -204,8 +205,8 @@ export function customScreen(rerender: () => void): HTMLElement {
       h('label', { class: 'stack view-name' }, 'Statement name',
         h('input', { value: view.name, maxlength: 60, onchange: (e: Event) => void update(() => { view.name = (e.target as HTMLInputElement).value.trim() || view.name; }) })),
       h('button', {
-        class: 'button small danger', onclick: () => {
-          if (!window.confirm(`Delete the statement “${view.name}”? The figures themselves are not touched.`)) return;
+        class: 'button small danger', onclick: async () => {
+          if (!(await confirmBox(`Delete the statement “${view.name}”? The figures themselves are not touched.`))) return;
           void update(() => { app.state.customViews = views.filter((v) => v.id !== view.id); currentId = null; });
         },
       }, 'Delete this statement')),

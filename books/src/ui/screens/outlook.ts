@@ -5,6 +5,7 @@ import { DIRECT_COSTS, nextQuarterLabel, outlook, pipelineSummary, ytdLabel } fr
 import { app, persist } from '../app';
 import { card, emptyState, kpi, moneyCell, note, page, plainFigure } from '../components';
 import { h, toast } from '../dom';
+import { askText, confirmBox } from '../host';
 
 const REVENUE_TYPES: RevenueType[] = ['Commercial', 'Grant', 'Other'];
 
@@ -26,7 +27,7 @@ export function saveBar(rerender: () => void, what: string): HTMLElement {
     h('button', {
       class: 'button primary', disabled: !app.dirty,
       onclick: async () => {
-        const label = window.prompt('A short note for this version (optional):', '') ?? '';
+        const label = await askText('A short note for this version (optional):') ?? '';
         await persist({ kind: 'edit', summary: `Saved ${what}${label ? `: ${label}` : ''}`, packSnapshot: pack });
         toast('Saved. Earlier versions stay in Data → History.');
         rerender();
@@ -43,9 +44,9 @@ export function saveBar(rerender: () => void, what: string): HTMLElement {
     }, 'Discard changes'),
     h('button', {
       class: 'button ghost',
-      onclick: () => {
+      onclick: async () => {
         if (!app.state.packImported) return;
-        if (!window.confirm('Go back to the figures exactly as imported? You can still discard before saving.')) return;
+        if (!(await confirmBox('Go back to the figures exactly as imported? You can still discard before saving.'))) return;
         app.state.pack = structuredClone(app.state.packImported);
         markDirty(rerender);
       },

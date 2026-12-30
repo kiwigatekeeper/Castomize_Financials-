@@ -9,7 +9,7 @@ import fredoka700 from '@fontsource/fredoka/files/fredoka-latin-700-normal.woff2
 import montserrat400 from '@fontsource/montserrat/files/montserrat-latin-400-normal.woff2';
 import montserrat600 from '@fontsource/montserrat/files/montserrat-latin-600-normal.woff2';
 
-const FACES: [family: string, url: string, weight: string][] = [
+export const FACES: [family: string, url: string, weight: string][] = [
   ['Fredoka', fredoka500, '500'],
   ['Fredoka', fredoka700, '700'],
   ['Montserrat', montserrat400, '400'],

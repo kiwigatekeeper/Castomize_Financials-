@@ -2,6 +2,7 @@ import { CLAUDE_MODELS } from '../import/claude';
 import { claudeSettings, forgetClaudeKey, keyProblem, maskKey, saveClaudeSettings } from '../store/claude-settings';
 import { card, note } from './components';
 import { h, toast } from './dom';
+import { confirmBox } from './host';
 
 /** Where the key is added, shown, replaced or forgotten. Used on "Import a file" and on "Data & settings". */
 export function claudeKeyCard(changed: () => void, opts: { compact?: boolean } = {}): HTMLElement {
@@ -44,8 +45,8 @@ export function claudeKeyCard(changed: () => void, opts: { compact?: boolean } =
           h('button', { class: 'button small', onclick: () => { replacing = true; fill(); } }, 'Replace'),
           h('button', {
             class: 'button small ghost',
-            onclick: () => {
-              if (!window.confirm('Forget the Claude API key in this browser? PDFs and photos can no longer be read until a key is added again.')) return;
+            onclick: async () => {
+              if (!(await confirmBox('Forget the Claude API key in this browser? PDFs and photos can no longer be read until a key is added again.'))) return;
               forgetClaudeKey();
               toast('Key forgotten');
               changed();

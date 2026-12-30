@@ -2,7 +2,9 @@ import { setNegativeStyle } from '../../reporting/format';
 import { addLog, exportBackup, isBackup, loadLog, restoreBackup, wipeEverything } from '../../store/db';
 import { app, boot, persist } from '../app';
 import { card, page } from '../components';
-import { confirmTyped, download, h, toast } from '../dom';
+import { h, toast } from '../dom';
+import { confirmBox, confirmTyped, saveFile } from '../host';
+import { words } from '../words';
 import { takeFiles } from '../importing';
 import { claudeKeyCard } from '../claude-key';
 import { forgetClaudeKey } from '../../store/claude-settings';
@@ -20,7 +22,7 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
   });
   const drop = h('label', { class: 'drop', for: 'file-input' },
     h('strong', null, 'Drop your files here, or click to choose'),
-    h('span', null, 'Financial statements and the YTD / projections workbook are read inside this browser and never uploaded. Any other file goes to Import a file.'),
+    h('span', null, words.drop),
     input);
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
@@ -76,7 +78,7 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
       try {
         const data: unknown = JSON.parse(await file.text());
         if (!isBackup(data)) throw new Error('This is not a Financials backup file.');
-        if (!confirmTyped('Restoring replaces everything in this browser with the backup.', 'RESTORE')) return;
+        if (!(await confirmTyped(words.restore, 'RESTORE'))) return;
         await restoreBackup(data);
         await boot();
         toast('Backup restored');
@@ -96,7 +98,7 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
       entry.packSnapshot ? h('button', {
         class: 'button small',
         onclick: async () => {
-          if (!window.confirm('Restore these assumptions? Your current ones are kept in History first.')) return;
+          if (!(await confirmBox('Restore these assumptions? Your current ones are kept in History first.'))) return;
           await addLog({ kind: 'edit', summary: 'Assumptions before restoring an older version', packSnapshot: app.state.pack ?? undefined });
           app.state.pack = structuredClone(entry.packSnapshot!);
           await persist({ kind: 'restore', summary: `Restored assumptions saved ${new Date(entry.at).toLocaleString()}` });
@@ -107,7 +109,7 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
       entry.historicalSnapshot ? h('button', {
         class: 'button small',
         onclick: async () => {
-          if (!window.confirm('Put the financial statements back as they were just before this change? Any change made after it is undone too.')) return;
+          if (!(await confirmBox('Put the financial statements back as they were just before this change? Any change made after it is undone too.'))) return;
           app.state.historical = structuredClone(entry.historicalSnapshot!);
           await persist({ kind: 'restore', summary: `Undid: ${entry.summary}` });
           toast('Change undone');
@@ -120,13 +122,13 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
       loaded.length ? h('ul', { class: 'loaded' }, loaded.map((l) => h('li', null, '✓ ', l))) : h('p', { class: 'muted' }, 'Nothing loaded yet.'),
       importWarnings.length ? h('details', null, h('summary', null, `${importWarnings.length} import notes`), h('ul', null, importWarnings.map((w) => h('li', null, w)))) : null),
     card('Backup',
-      h('p', null, 'Your financials live only in this browser. Download a backup regularly and keep it somewhere safe and private (it contains all your figures).'),
+      h('p', null, words.backup),
       h('div', { class: 'actions' },
         h('button', {
           class: 'button primary',
           onclick: async () => {
             const backup = await exportBackup();
-            download(`financials-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2));
+            await saveFile(`financials-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2));
           },
         }, 'Download backup'),
         h('label', { class: 'button', for: 'backup-input' }, 'Restore from backup…', backupInput))),
@@ -134,11 +136,11 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
     claudeKeyCard(rerender),
     history,
     card('Danger zone',
-      h('p', null, 'Erase every figure, journal and setting from this browser, and forget the Claude API key. Download a backup first.'),
+      h('p', null, words.erase),
       h('button', {
         class: 'button danger',
         onclick: async () => {
-          if (!confirmTyped('This erases everything stored in this browser.', 'DELETE')) return;
+          if (!(await confirmTyped(words.eraseAsk, 'DELETE'))) return;
           await wipeEverything();
           forgetClaudeKey();
           await boot();

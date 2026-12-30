@@ -3,6 +3,8 @@ import { app, boot } from './ui/app';
 import { destroyCharts, lockEdits, resizeCharts } from './ui/components';
 import { h, toast } from './ui/dom';
 import { loadFonts } from './ui/fonts';
+import { start } from './ui/host';
+import { words } from './ui/words';
 import { dataScreen } from './ui/screens/data';
 import { healthScreen } from './ui/screens/health';
 import { homeScreen } from './ui/screens/home';
@@ -132,8 +134,16 @@ window.addEventListener('beforeunload', (e) => {
   if (app.dirty) { e.preventDefault(); e.returnValue = ''; }
 });
 
-Promise.all([boot(), loadFonts()])
-  .then(render)
-  .catch((e) => {
-    root.textContent = `Could not open the local database: ${(e as Error).message}. Private browsing windows sometimes block it.`;
-  });
+const unsavedPack = () => (app.dirty && app.state?.pack ? JSON.stringify(app.state.pack) : undefined);
+start((kept) => {
+  if (kept.hash) location.hash = kept.hash;
+  Promise.all([boot(), loadFonts()])
+    .then(() => {
+      app.editing = kept.editing === true;
+      if (kept.pack) { app.state.pack = JSON.parse(kept.pack) as typeof app.state.pack; app.dirty = true; }
+      return render();
+    })
+    .catch((e) => { root.replaceChildren(h('div', { class: 'boot' }, h('p', null, words.openFailed((e as Error).message)))); });
+}, () => ({ hash: location.hash, editing: app.editing, pack: unsavedPack() }));
+// The saved figures were replaced from outside this page: show them.
+window.addEventListener('financials:reopen', () => void boot().then(() => { app.dirty = false; return render(); }));

@@ -8,11 +8,13 @@ import { app, companyName, persist } from '../app';
 import { card, chart, emptyState, kpi, note, page, palette, toNumber } from '../components';
 import { fmtMetric } from './metric';
 import { clear, h, toast } from '../dom';
+import { confirmBox } from '../host';
 import { billQueue, claudeQueue, commit, queue, reguess, sendToClaude, takeFiles, type ClaudeJob, type Pending } from '../importing';
 import { checkBills } from './bills';
-import { CLAUDE_TYPES, costText, modelLabel } from '../../import/claude';
+import { CLAUDE_TYPES, modelLabel, usageText } from '../../import/claude';
 import { claudeSettings, maskKey } from '../../store/claude-settings';
 import { claudeKeyCard } from '../claude-key';
+import { words } from '../words';
 import { fillProblem } from '../../reporting/fill';
 import { fillCard, fillScreen, matchWhenOpened } from './fill';
 
@@ -55,11 +57,14 @@ function dropZone(rerender: () => void): HTMLElement {
 
 // ---------- checking a new file ----------
 
+let toFill: string | null = null;
+
 function readByNote(p: Pending): HTMLElement {
   const r = p.readBy!;
-  const cost = costText(r.model, r.inputTokens, r.outputTokens);
+  const usage = usageText(r.model, r.inputTokens, r.outputTokens);
   return h('div', { class: 'stack' },
-    note(`Read by ${modelLabel(r.model)}: ${r.inputTokens.toLocaleString('en')} tokens in, ${r.outputTokens.toLocaleString('en')} out${cost ? `, ${cost}` : ''}. Compare the lines below with the original before importing: Claude can misread a figure.`, 'warn'),
+    note(`Read by ${modelLabel(r.model)}${usage ? `: ${usage}` : ''}. Compare the lines below with the original before importing: Claude can misread a figure.`, 'warn'),
+    r.check ? note(r.check.text, ...(r.check.ok ? [] : ['warn' as const])) : null,
     r.notes ? note(`Claude's note: ${r.notes}`) : null);
 }
 
@@ -180,8 +185,11 @@ function wizard(p: Pending, rerender: () => void): HTMLElement {
           // A statement read by Claude goes on to the Monthly tracker, as announced before it was sent.
           const ds = app.state.datasets.find((d) => d.id === id);
           const fills = Boolean(p.readBy) && ds?.kind === 'transactions' && fillProblem(app.state.pack, ds) === null;
-          if (fills) matchWhenOpened(id);
-          if (queue.length || billQueue.length || claudeQueue.length) rerender(); else location.hash = `#/imports/${encodeURIComponent(id)}${fills ? '/fill' : ''}`;
+          if (fills) { matchWhenOpened(id); toFill ??= id; }
+          if (queue.length || billQueue.length || claudeQueue.length) { rerender(); return; }
+          // After several files (or accounts), the first statement that can fill the tracker comes next.
+          location.hash = `#/imports/${encodeURIComponent(toFill ?? id)}${toFill ? '/fill' : ''}`;
+          toFill = null;
         },
       }, 'Import'),
       h('button', { class: 'button', onclick: () => set(() => { queue.shift(); }) }, 'Cancel'),
@@ -210,7 +218,7 @@ function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
 
   if (!s.key) {
     return page('Read it with Claude', null,
-      card(null, fileLine, note('This file is a PDF or a picture. Financials reads those with Claude, using your own API key. Add the key once, below.'),
+      card(null, fileLine, note(words.noReader),
         h('div', { class: 'actions' }, h('button', { class: 'button', onclick: remove }, 'Cancel'), more)),
       claudeKeyCard(rerender));
   }
@@ -220,7 +228,7 @@ function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
     const tick = () => {
       if (!status.isConnected && job.status !== 'reading') return;
       const secs = Math.round((Date.now() - (job.startedAt ?? Date.now())) / 1000);
-      status.textContent = job.written
+      status.textContent = job.stage ? `${job.stage} (${secs} s)` : job.written
         ? `Writing the table: ${job.written.toLocaleString('en')} characters so far (${secs} s)`
         : `Reading the document (${secs} s). A long statement can take a minute or two.`;
       if (job.status === 'reading') setTimeout(tick, 500);
@@ -241,12 +249,12 @@ function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
     card(null, fileLine,
       job.status === 'failed' ? note(job.error ?? 'Claude could not read this file.', 'warn') : null,
       h('p', null, `${modelLabel(s.model)} will read it and turn it into a table. You then check every line before anything is kept.`),
-      note(`This file${companyName() === 'Your company' ? ' is' : ' and your company’s name are'} sent to Anthropic, with your key.${app.state.pack?.months.length ? ' If it is a bank or card statement, its payments are then matched to your Monthly tracker: for that, the names of your tracker’s lines are sent too.' : ''} The figures saved in Financials and your other files are never sent.`),
+      note(`This file${companyName() === 'Your company' ? ' is' : ' and your company’s name are'} ${words.sentTo}.${app.state.pack?.months.length ? ' If it is a bank or card statement, its payments are then matched to your Monthly tracker: for that, the names of your tracker’s lines are sent too.' : ''} The figures saved in Financials and your other files are never sent.`),
       h('div', { class: 'actions' },
         h('button', { class: 'button primary', onclick: send }, job.status === 'failed' ? 'Try again' : 'Send to Claude'),
         waiting.length > 1 ? h('button', { class: 'button', onclick: () => void sendAll() }, `Send all ${waiting.length} files`) : null,
         h('button', { class: 'button', onclick: remove }, job.status === 'failed' ? 'Remove this file' : 'Cancel'),
-        h('a', { class: 'button ghost', href: '#/data' }, 'Change the model'),
+        words.changeModel ? h('a', { class: 'button ghost', href: '#/data' }, words.changeModel) : null,
         more)));
 }
 
@@ -261,7 +269,7 @@ function describe(d: Dataset): string {
 }
 
 async function remove(d: Dataset): Promise<void> {
-  if (!window.confirm(`Delete the imported file “${d.name}”? The original file on your computer is not touched.`)) return;
+  if (!(await confirmBox(`Delete the imported file “${d.name}”? The original file on your computer is not touched.`))) return;
   app.state.datasets = app.state.datasets.filter((x) => x.id !== d.id);
   await persist({ kind: 'edit', summary: `Deleted the imported file “${d.name}”` });
   toast(`“${d.name}” deleted`);
@@ -274,8 +282,8 @@ function overview(rerender: () => void): HTMLElement {
     card('Bring in any spreadsheet',
       dropZone(rerender),
       claudeSettings().key
-        ? h('p', { class: 'muted small-print' }, `Excel and CSV files are read here, in your browser. PDFs and photos are read by ${modelLabel(claudeSettings().model)} with your key (${maskKey(claudeSettings().key)}), after you press Send to Claude. Change it under Data & settings.`)
-        : h('p', { class: 'muted small-print' }, 'Excel and CSV files are read here, in your browser. To read PDFs and photos, add a Claude API key below.')),
+        ? h('p', { class: 'muted small-print' }, words.importReady(modelLabel(claudeSettings().model), maskKey(claudeSettings().key)))
+        : h('p', { class: 'muted small-print' }, words.importNotReady)),
     claudeSettings().key ? null : claudeKeyCard(rerender),
     ds.length ? card('Your imported files',
       h('ul', { class: 'file-list' }, ds.map((d) => h('li', null,

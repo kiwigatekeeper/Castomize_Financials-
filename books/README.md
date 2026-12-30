@@ -31,6 +31,7 @@ To get the whole app as **one file**:
 
 ```bash
 npm run build    # creates dist/index.html
+npm run build:claude  # creates dist-claude/, the copy that runs inside Claude (no API key; see docs/CHANGELOG.md, 0.14.0)
 ```
 
 `dist/index.html` is the entire app in a single file, about 330 KB.

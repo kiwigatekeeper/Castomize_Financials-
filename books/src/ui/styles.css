@@ -682,7 +682,7 @@ a.pill:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow-s); }
   main { max-width: none; padding: 0; }
   .page-enter { animation: none; }
   .report-doc { display: block; padding: 0; overflow: visible; }
-  .sheet { width: auto; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; break-before: page; }
+  .sheet, .sheet.wide { width: auto; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; break-before: page; }
   .sheet:first-child { break-before: auto; }
   .sheet.wide { page: wide; }
   .sheet.cover { height: 258mm; }

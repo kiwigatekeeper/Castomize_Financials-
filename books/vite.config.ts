@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vitest/config';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { claudeVariant } from './claude-build';
 
 /**
  * Privacy guard for the published site.
@@ -33,13 +34,14 @@ function privacyGuard(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [viteSingleFile(), privacyGuard()],
+  // "--mode claude" makes the copy that runs inside Claude, which sets its own rules for the page.
+  plugins: mode === 'claude' ? [claudeVariant(), viteSingleFile()] : [viteSingleFile(), privacyGuard()],
   // Fonts and the logo are embedded in the page, so the site is one self-contained file.
-  build: { target: 'es2022', outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 1_000_000 },
+  build: { target: 'es2022', outDir: mode === 'claude' ? 'dist-claude' : 'dist', emptyOutDir: true, assetsInlineLimit: 1_000_000 },
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
   },
-});
+}));

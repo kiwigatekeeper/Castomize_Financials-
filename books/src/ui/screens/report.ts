@@ -4,8 +4,10 @@ import { fmtMoney } from '../../reporting/format';
 import { mainPeriods } from '../../reporting/historical';
 import { nextQuarterLabel, ytdLabel } from '../../reporting/management';
 import { allMetrics, app, companyName, hasData } from '../app';
-import { emptyState, flattenControls, note, page, resizeCharts, withStillCharts } from '../components';
+import { emptyState, flattenControls, note, page, withStillCharts } from '../components';
 import { h, type Child } from '../dom';
+import { saveReport } from '../host';
+import { words } from '../words';
 import { customStatementBody } from './custom';
 import { healthScreen } from './health';
 import { homeScreen } from './home';
@@ -168,11 +170,6 @@ function setPrintFooter(text: string): void {
   }`;
 }
 
-function download(): void {
-  resizeCharts();
-  window.print();
-}
-
 export function reportScreen(rerender: () => void): HTMLElement {
   if (!hasData()) {
     return page('Export PDF', null, emptyState('Nothing to export yet', 'Load your spreadsheets first, then come back here to make the investor report.', { label: 'Load spreadsheets', href: '#/data' }));
@@ -182,6 +179,7 @@ export function reportScreen(rerender: () => void): HTMLElement {
   const chosen = choices.filter((s) => o.sections.includes(s.id));
   const update = (change: Partial<Options>) => { saveOptions({ ...o, ...change }); rerender(); };
 
+  const download = () => void saveReport(doc, `${companyName()} · ${o.title}`);
   const options = h('div', { class: 'card report-options' },
     h('h2', null, 'What goes in the PDF'),
     h('label', { class: 'stack report-title' }, 'Report title',
@@ -196,10 +194,10 @@ export function reportScreen(rerender: () => void): HTMLElement {
       }),
       h('span', null, s.label)))),
     h('div', { class: 'actions' },
-      h('button', { class: 'button primary', onclick: download, disabled: chosen.length === 0 }, 'Download PDF'),
+      h('button', { class: 'button primary', onclick: download, disabled: chosen.length === 0 }, words.reportButton),
       h('button', { class: 'button small ghost', onclick: () => update({ sections: choices.map((s) => s.id) }) }, 'Select all'),
       h('button', { class: 'button small ghost', onclick: () => update({ sections: [] }) }, 'Clear')),
-    note('Download PDF opens your browser’s print window. Choose “Save as PDF” as the destination. Statements print upright; wide tables print sideways.'));
+    note(words.reportNote));
 
   setPrintFooter(`${companyName()} · ${o.title}`);
 
@@ -217,7 +215,7 @@ export function reportScreen(rerender: () => void): HTMLElement {
     sheets.length ? sheets : h('p', { class: 'muted center' }, 'Tick at least one section to see the preview.'));
 
   const screen = page('Export PDF',
-    h('button', { class: 'button primary', onclick: download, disabled: chosen.length === 0 }, 'Download PDF'),
+    h('button', { class: 'button primary', onclick: download, disabled: chosen.length === 0 }, words.reportButton),
     options,
     h('h2', { class: 'preview-title' }, 'Preview'),
     doc);

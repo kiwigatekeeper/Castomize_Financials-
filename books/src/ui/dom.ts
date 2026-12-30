@@ -66,19 +66,3 @@ export function toast(message: string, kind: 'ok' | 'error' = 'ok'): void {
     setTimeout(() => t.remove(), 400);
   }, kind === 'error' ? 7000 : 3500);
 }
-
-/** Asks the person to type a word before something that cannot be undone. */
-export function confirmTyped(message: string, word: string): boolean {
-  const answer = window.prompt(`${message}\n\nType ${word} to confirm.`);
-  return answer?.trim().toUpperCase() === word;
-}
-
-export function download(filename: string, content: string | Blob, type = 'application/json'): void {
-  const blob = typeof content === 'string' ? new Blob([content], { type }) : content;
-  const url = URL.createObjectURL(blob);
-  const a = h('a', { href: url, download: filename });
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}

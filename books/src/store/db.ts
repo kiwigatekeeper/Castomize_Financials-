@@ -1,74 +1,15 @@
 import { openDB, type IDBPDatabase } from 'idb';
-import type { Account } from '../domain/accounts';
-import { STARTER_CHART } from '../domain/accounts';
-import type { Bill, Dataset, HistoricalSet, ManagementPack, SavedLayout } from '../domain/datasets';
+import type { Bill, Dataset } from '../domain/datasets';
 import { GENESIS_HASH, seal, type Journal, type JournalDraft } from '../domain/journal';
-import type { NegativeStyle } from '../reporting/format';
+import { complete, type Backup, type CustomView, type LogEntry, type SavedState } from './state';
+
+export * from './state';
 
 /**
  * Local-first storage. Everything lives in this browser's IndexedDB, on this
  * computer only. The built page can reach the Claude API and nothing else, and
  * only for a file the person chooses to send. Use Data → Download backup to keep a copy, and to move computers.
  */
-
-export interface Settings {
-  negativeStyle: NegativeStyle;
-  tableDecimals: 0 | 2;
-  lockDate: string | null;
-}
-
-/** A statement someone built themselves: chosen figures shown side by side. */
-export interface CustomView {
-  id: string;
-  name: string;
-  metricIds: string[];
-  /** Amounts that add up over time shown as an average per month, so periods of different lengths compare. */
-  perMonth: boolean;
-  showMonths: boolean;
-  showProjection: boolean;
-}
-
-export interface SavedState {
-  formatVersion: 1;
-  settings: Settings;
-  historical: HistoricalSet | null;
-  pack: ManagementPack | null; // the working copy you edit
-  packImported: ManagementPack | null; // exactly as imported, for "reset" and comparison
-  chart: Account[];
-  openingMapping: Record<string, string>; // balance-sheet line id -> account code
-  customViews: CustomView[];
-  /** Files brought in through "Import a file". */
-  datasets: Dataset[];
-  /** Suppliers' bills and receipts. */
-  bills: Bill[];
-  /** Layouts confirmed once and recognised next time. */
-  layouts: SavedLayout[];
-}
-
-export interface LogEntry {
-  id?: number;
-  at: string;
-  kind: 'import' | 'edit' | 'post' | 'reverse' | 'restore' | 'reset' | 'settings';
-  summary: string;
-  /** For assumption edits: the pack as saved, so any version can be restored. */
-  packSnapshot?: ManagementPack;
-  /** For edits to the financial statements: the statements as they were just before the change, for Undo. */
-  historicalSnapshot?: HistoricalSet;
-}
-
-export const emptyState = (): SavedState => ({
-  formatVersion: 1,
-  settings: { negativeStyle: 'parens', tableDecimals: 0, lockDate: null },
-  historical: null,
-  pack: null,
-  packImported: null,
-  chart: STARTER_CHART,
-  openingMapping: {},
-  customViews: [],
-  datasets: [],
-  bills: [],
-  layouts: [],
-});
 
 // The app was called Books until 0.12.1. This name, the 'books-backup' format and the 'books.…' keys stay as they
 // are: changing them would hide the figures already saved in a browser and refuse older backups.
@@ -89,8 +30,7 @@ function db(): Promise<IDBPDatabase> {
 }
 
 export async function loadState(): Promise<SavedState> {
-  const saved = (await (await db()).get('kv', 'state')) as SavedState | undefined;
-  return saved ? { ...emptyState(), ...saved, settings: { ...emptyState().settings, ...saved.settings } } : emptyState();
+  return complete((await (await db()).get('kv', 'state')) as SavedState | undefined);
 }
 
 export async function saveState(state: SavedState): Promise<void> {
@@ -171,15 +111,6 @@ export async function postJournal(draft: JournalDraft, reverses?: Journal): Prom
 
 // ---------- Backup ----------
 
-export interface Backup {
-  format: 'books-backup';
-  formatVersion: 1;
-  exportedAt: string;
-  state: SavedState;
-  journals: Journal[];
-  log: LogEntry[];
-}
-
 export async function exportBackup(): Promise<Backup> {
   return {
     format: 'books-backup',
@@ -189,11 +120,6 @@ export async function exportBackup(): Promise<Backup> {
     journals: await loadJournals(),
     log: await loadLog(),
   };
-}
-
-export function isBackup(value: unknown): value is Backup {
-  const v = value as Backup;
-  return Boolean(v && v.format === 'books-backup' && v.formatVersion === 1 && v.state && Array.isArray(v.journals));
 }
 
 /** Replaces everything in this browser with the backup's contents. */

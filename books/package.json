@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:claude": "vite build --mode claude",
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "test": "vitest run",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@types/node": "22.20.8",
     "fast-check": "3.23.2",
+    "pdfjs-dist": "6.5.438",
     "typescript": "5.8.3",
     "vite": "6.4.6",
     "vite-plugin-singlefile": "2.3.4",

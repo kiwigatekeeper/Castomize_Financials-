@@ -1,0 +1,22 @@
+/* Only in the copy that runs inside Claude: questions asked in the page, and the bar shown while something is not saved. */
+:root { color-scheme: light; }
+
+dialog.ask {
+  width: min(460px, calc(100vw - 2rem)); padding: 1.4rem 1.5rem; color: var(--ink); background: var(--paper);
+  border: 3px solid var(--ink); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+dialog.ask::backdrop { background: rgba(34, 34, 34, .45); }
+dialog.ask form { display: grid; gap: 1rem; margin: 0; }
+dialog.ask .ask-title { margin: 0; font-weight: 600; line-height: 1.45; }
+dialog.ask input { width: 100%; font-size: 1rem; }
+dialog.ask label { font-weight: 400; }
+dialog.ask .actions { margin: 0; }
+
+.local-badge.alert { background: var(--pink); }
+
+.store-bar {
+  position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 60; width: max-content; max-width: min(900px, calc(100vw - 2rem));
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .8rem 1.1rem;
+  background: var(--pink); border: 3px solid var(--ink); border-radius: 16px; box-shadow: var(--shadow); font-weight: 600;
+}
+.store-bar .actions { margin: 0; }

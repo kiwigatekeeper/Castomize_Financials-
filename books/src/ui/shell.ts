@@ -1,7 +1,9 @@
 import logoUrl from './assets/logo.png';
 import { app } from './app';
 import { h } from './dom';
+import { storageBadge } from './host';
 import { searchBox, syncSearch } from './search';
+import { words } from './words';
 
 /**
  * The frame around every page: logo, search, menu, Edit switch. It is built once
@@ -163,7 +165,7 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
     h('span', { class: 'app-name' }, 'Financials'),
     searchBox(),
     h('div', { class: 'masthead-end' },
-      h('span', { class: 'local-badge', title: 'Your figures are stored only in this browser. A file is sent to Claude only when you press a button that says so.' }, 'Only on this computer'),
+      storageBadge(),
       exportButton));
 
   const editSwitch = h('button', {
@@ -186,7 +188,7 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
     band);
 
   const main = h('main');
-  const footer = h('footer', { class: 'footer' }, 'Financials keeps your figures in this browser only. Download a backup in Financials, Data & settings.');
+  const footer = h('footer', { class: 'footer' }, words.footer);
   root.replaceChildren(masthead, h('div', { class: 'layout' }, nav, main), footer);
 
   /** Puts the highlight on the current page, and tells sticky bars how much room the menu takes at the top. */
