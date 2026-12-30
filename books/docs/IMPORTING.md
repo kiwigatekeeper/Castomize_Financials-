@@ -1,6 +1,6 @@
 # Importing workbooks
 
-Drop files on **Financials → Import a file** (or on **Data & settings**). The two Castomize workbooks below are recognised by their sheet names and imported straight away. Any other Excel (.xlsx) or CSV file goes through the check described at the end.
+Drop files on **Financials → Import a file** (or on **Data & settings**). The two Castomize workbooks below are recognised by their sheet names and imported straight away. Any other Excel (.xlsx), CSV or PDF file goes through the check described in sections 3 and 4.
 
 ## 1. Financial statements
 
@@ -46,33 +46,44 @@ Bank and card statements, another company's P&L, budgets, lists of invoices or e
 2. **You check.** Every guess can be changed (sheet, heading row, kind of file, role of each column, day-first dates, currency). The preview shows exactly what will be kept, with totals and the number of rows left out.
 3. **It remembers.** With "Remember this layout" ticked, the next file with the same headings is read the same way, and a statement from the same account is added to the same imported file. Lines already there (same date, amount and description) are skipped, so overlapping statements never count twice.
 
-What is understood: dates like 2026-10-01, 01/10/2026 (day first unless a date proves otherwise), 1 Oct 2026, 01-Oct-26, Oct 1, 2026 and Excel dates; amounts like 1,234.56, (1,234.56), −1234.56, 1.234,56, S$ 1,234.56, 1,234.56 DR; CSV separated by commas, semicolons or tabs. Not read in the browser: PDFs and photos (see the next section) and the old .xls format (save as .xlsx or CSV).
+What is understood: dates like 2026-10-01, 01/10/2026 (day first unless a date proves otherwise), 1 Oct 2026, 01-Oct-26, Oct 1, 2026 and Excel dates; amounts like 1,234.56, (1,234.56), −1234.56, 1.234,56, S$ 1,234.56, 1,234.56 DR; CSV separated by commas, semicolons or tabs. PDFs are described in the next section. The old .xls format is not read (save as .xlsx or CSV).
 
 Imported files stay in the browser like everything else. Each one becomes figures of its own (money in, money out, net cash flow, balance and categories by month, or each line of a table), which the search bar, My statements and the PDF report all use. Amounts keep the file's currency; nothing is converted.
 
-## 4. PDFs and photos, read by Claude
+## 4. PDFs, read in the browser
 
-Statements, receipts, bills, invoices and P&Ls that only exist as a PDF or a picture (JPEG, PNG, WebP or GIF; HEIC photos must be exported as JPEG first).
+A PDF downloaded from a bank holds its own text. The site reads it by itself, with no key and without sending it anywhere (`src/import/statement.ts`, `src/import/pdf-tables.ts`; the PDF is opened by pdf.js, in `pdf/`).
 
-1. **Add your Claude API key once**, under Data & settings or on Import a file. It is kept in this browser only (not in backups, not on GitHub) and sent only to the Claude API.
-2. **Drop the file and press *Send to Claude*.** That file is sent, with your company's name; if it is a statement, step 5 then sends its payments. Large photos are scaled down first. A PDF can be up to 30 MB; a very long statement is better split by month.
-3. **Claude returns a table**: a list of dated amounts (date, description, category, money in, money out, balance), a table of figures by period, or one line per bill or receipt (section 6). It is asked to copy figures exactly, never to estimate them, and to say in a note what it left out or could not read.
+- **Bank and card statements.** Columns are found from their headings (Withdrawals, Debit, Paid out, Débit…), and each amount goes under the column it is lined up with. Understood: a date printed once for several payments, dates without a year, descriptions over several lines, one amount column with signs or CR/DR, a balance printed once a day, several accounts or currencies in one file (each becomes its own list), dates printed under the description.
+- **It checks itself.** Opening balance + lines = closing balance, or line by line along the running balance. When they do not follow, the page says from which date to look.
+- **Locked PDFs** ask for their password on the page. It opens the file once and is not kept.
+- **Tables by period** (a P&L, a budget) become rows and columns for the usual check page.
+- **Invoices and receipts** fill in a first draft of the bill form, next to a picture of the page.
+- **Scans and photos hold no text.** Download the original from the bank, type the receipt in with its picture next to the form, or use Claude (section 5).
+
+## 5. Scans and photos, read by Claude (optional)
+
+Documents that only exist as a scan or a picture (JPEG, PNG, WebP or GIF; HEIC photos must be exported as JPEG first), or a PDF the site did not understand.
+
+1. **Add your Claude API key once**, under Data & settings. It is paid by use. It is kept in this browser only (not in backups, not on GitHub) and sent only to the Claude API.
+2. **Drop the file and press *Send to Claude*.** That file is sent, with your company's name; if it is a statement, the next step then sends its payments. Large photos are scaled down first. A PDF can be up to 30 MB; a very long statement is better split by month.
+3. **Claude returns a table**: a list of dated amounts (date, description, category, money in, money out, balance), a table of figures by period, or one line per bill or receipt (section 7). It is asked to copy figures exactly, never to estimate them, and to say in a note what it left out or could not read.
 4. **You check it** on the usual page, with a warning to compare it with the original, then import it like any spreadsheet. A statement of an account you already imported (same name) is offered as an addition to it, duplicates skipped.
-5. **A statement goes on to the Monthly tracker** (section 5).
+5. **A statement goes on to the Monthly tracker** (section 6).
 
 After each read, the tokens used and the cost at list price are shown and kept in History. The request uses API version 2026-10-21 and JSON structured outputs; see `src/import/claude.ts`.
 
-## 5. From a statement to the Monthly tracker
+## 6. From a statement to the Monthly tracker
 
 Works for any imported list of dated amounts (Excel, CSV, PDF or photo) in the tracker's currency, for the months the tracker has. The YTD / projections workbook must be loaded first, because it gives the tracker its months and lines.
 
-1. **Each payment gets a line.** Claude proposes them (it receives the payments of this file and the names of the tracker's lines, no saved figure), or you choose by hand. *Not income or a cost* leaves a payment out: transfers between your accounts, loans, card repayments, tax payments. The same wording gets the same line in later files.
+1. **Each payment gets a line.** You choose it once; the next payment to the same company gets the same line, marked *Same line as last time*. When a line's name fits the wording (payroll → Salaries), it is suggested and marked. With a Claude API key, Claude can propose the rest (it receives the payments of this file and the names of the tracker's lines, no saved figure). *Not income or a cost* leaves a payment out: transfers between your accounts, loans, card repayments, tax payments. The same wording gets the same line in later files.
 2. **The sums by month are shown next to the tracker's figures.** Empty cells are ticked. A cell that already has a figure, or a closed month, is not: choose *Replace the figure* or *Add to the figure*. The month-end balance is offered as cash when the running balance follows the amounts.
 3. **Put the figures in.** The version before is kept in Data & settings, History.
 
 Opened again, a file only offers what is new. The calculation is in `src/reporting/fill.ts`.
 
-## 6. Bills and receipts
+## 7. Bills and receipts
 
 A supplier's bill, invoice or receipt goes to **Financials → Bills & receipts** after a check of its supplier, date, total, GST and purpose. One photo or PDF can hold several. One of your own invoices is kept as an imported file for now and does not fill the tracker.
 

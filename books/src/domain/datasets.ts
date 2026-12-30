@@ -166,6 +166,8 @@ export interface ImportedTransaction {
   category: string | null;
   /** The Monthly tracker line it belongs to. null = not income or a cost (a transfer, a loan). Missing = not decided yet. */
   line?: string | null;
+  /** How the line was filled in without being asked: like last time, or from its wording. "no": the person emptied it. */
+  hint?: 'before' | 'name' | 'no';
 }
 
 export interface ImportedPeriod { key: string; label: string; months: number | null }

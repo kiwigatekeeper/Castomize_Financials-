@@ -40,6 +40,8 @@ const lineOf = (pack: ManagementPack, t: ImportedTransaction) => (t.line === nul
 // ---------- payments, grouped by wording ----------
 
 export interface PaymentGroup {
+  /** Set when the line is only a suggestion. */
+  hint?: 'before' | 'name';
   key: string;
   description: string;
   direction: 'in' | 'out';
@@ -67,6 +69,7 @@ export function paymentGroups(pack: ManagementPack, ds: TransactionsDataset, bil
     let g = groups.get(key);
     if (!g) groups.set(key, g = { key, description: t.description, direction: Money.of(t.amount).isNegative() ? 'out' : 'in', rows: [], total: Money.zero(), line, bills: [] });
     g.rows.push(t);
+    if (line !== undefined && (t.hint === 'before' || t.hint === 'name')) g.hint = t.hint;
     g.total = g.total.plus(Money.of(t.amount));
     g.bills.push(...(explained.get(keys.get(t) ?? '') ?? []));
   }
@@ -91,7 +94,81 @@ export function reuseMatches(pack: ManagementPack, ds: TransactionsDataset, all:
   let settled = 0;
   for (const t of inTracker(pack, ds)) {
     const lines = known.get(wording(t));
-    if (lineOf(pack, t) === undefined && lines?.size === 1) { t.line = [...lines][0]!; settled++; }
+    if (lineOf(pack, t) === undefined && t.hint !== 'no' && lines?.size === 1) { t.line = [...lines][0]!; settled++; }
+  }
+  return settled;
+}
+
+// ---------- suggestions, without Claude ----------
+
+/** Words that say how money moved, not who it went to. */
+const HOW = new Set(('fast payment payments paynow transfer transfers trf tfr giro inward outward credit debit card purchase receipt received remittance fund funds ref reference txn '
+  + 'transaction from the and via othr othe other ict internet banking mobile nets pos visa mastercard sgd usd eur gbp inv invoice part bill pte ltd llp llc inc limited gmbh net '
+  + 'jan feb mar apr may jun jul aug sep sept oct nov dec january february march april june july august september october november december payee payees incoming outgoing virement carte paiement').split(' '));
+/** Too vague to mean the same thing twice. */
+const VAGUE = new Set(['cheque', 'chq', 'cash', 'cash withdrawal', 'withdrawal', 'atm', 'cash withdrawal atm', 'deposit', 'cash deposit', 'misc', 'retrait']);
+
+/** Who or what a payment is about: "DEBIT CARD PURCHASE 17NOV LUMEN CLOUD HOSTING USD 129.00" gives "lumen cloud hosting". */
+export function gist(description: string): string | null {
+  const words = description.toLowerCase().split(/[^\p{L}\d&'’]+/u).filter((w) => w && !/\d/.test(w));
+  const who = words.filter((w) => w.length > 2 && !HOW.has(w)).slice(0, 4).join(' ');
+  return who && !VAGUE.has(who) ? who : null;
+}
+
+const MEANING: [description: RegExp, line: RegExp][] = [
+  [/payroll|salar|\bwages?\b|\bcpf\b/, /salar|payroll|wage|staff|people|manpower|personnel/],
+  [/\brent(al)?\b|\blease\b/, /\brent|\blease|premises/],
+  [/utilit|electric|\bsp (services|group)\b|singtel|starhub|telecom|\bwater\b/, /utilit|electric|telecom|internet|phone/],
+  [/insur/, /insur/],
+  [/hosting|cloud|software|subscription|google|microsoft|adobe|github|\baws\b|slack|notion|zoom|openai|anthropic|figma|canva/, /software|subscription|cloud|hosting|\bit\b|\btools?\b/],
+  [/service charge|account fee|bank charge|cable charge|handling (fee|charge)|commission/, /\bbank\b/],
+  [/\bgrab\b|taxi|comfort|gojek|airline|airways|scoot|hotel|\bmrt\b|transit/, /travel|transport/],
+  [/\bdhl\b|fedex|\bups\b|singpost|ninja ?van|courier|freight|logistic/, /ship|freight|logistic|courier|deliver/],
+  [/facebook|\bmeta\b|linkedin|marketing|advert/, /market|advert/],
+  [/\blaw\b|legal|notar/, /legal/],
+  [/audit|accounting|\bacra\b|secretar/, /audit|account|secretar|complian/],
+  [/\bgrant\b|enterprise singapore|enterprisesg/, /grant/],
+];
+const PLAIN = new Set(['cost', 'costs', 'expense', 'expenses', 'fees', 'other', 'others', 'general', 'income', 'revenue', 'total', 'goods', 'sold', 'sales', 'services', 'service', 'direct']);
+
+/** The one line whose name fits the wording, or null when none or several do. */
+export function lineFromWording(pack: ManagementPack, description: string, direction: 'in' | 'out'): string | null {
+  const text = description.toLowerCase();
+  const words = text.split(/[^\p{L}]+/u).filter((w) => w.length >= 4);
+  const fits = pack.lines.filter((l) => l.kind === (direction === 'in' ? 'revenue' : 'cost')).filter((l) => {
+    const label = l.label.toLowerCase();
+    if (MEANING.some(([d, line]) => d.test(text) && line.test(label))) return true;
+    return label.split(/[^\p{L}]+/u).some((w) => w.length >= 4 && !PLAIN.has(w) && words.some((o) => (w.length > 4 ? o.slice(0, 5) === w.slice(0, 5) : o === w)));
+  });
+  return fits.length === 1 ? fits[0]!.id : null;
+}
+
+/**
+ * Fills in what can be told without asking: first who the payment went to last
+ * time, then (when `names` is true) a line whose name fits the wording. Both are
+ * marked as suggestions. A line the person emptied stays empty.
+ */
+export function suggestLines(pack: ManagementPack, ds: TransactionsDataset, all: TransactionsDataset[], names: boolean): number {
+  const known = new Map<string, Set<string | null>>();
+  const key = (t: ImportedTransaction) => { const g = gist(t.description); return g && `${Money.of(t.amount).isNegative() ? 'out' : 'in'}|${g}`; };
+  for (const d of [...all.filter((x) => x !== ds), ds]) {
+    const here = new Map<string, Set<string | null>>();
+    for (const t of d.rows) {
+      const line = lineOf(pack, t);
+      const k = key(t);
+      if (line === undefined || !k || t.hint === 'name') continue;
+      here.set(k, (here.get(k) ?? new Set()).add(line));
+    }
+    for (const [k, lines] of here) known.set(k, lines);
+  }
+  let settled = 0;
+  for (const t of inTracker(pack, ds)) {
+    if (lineOf(pack, t) !== undefined || t.hint === 'no') continue;
+    const k = key(t);
+    const before = k ? known.get(k) : undefined;
+    if (before?.size === 1) { t.line = [...before][0]!; t.hint = 'before'; settled++; continue; }
+    const line = names ? lineFromWording(pack, t.description, Money.of(t.amount).isNegative() ? 'out' : 'in') : null;
+    if (line) { t.line = line; t.hint = 'name'; settled++; }
   }
   return settled;
 }

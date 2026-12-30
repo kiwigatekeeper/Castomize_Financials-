@@ -14,11 +14,12 @@ export const words = {
   eraseAsk: 'This erases everything stored in this browser.',
   reportButton: 'Download PDF',
   reportNote: 'Download PDF opens your browser’s print window. Choose “Save as PDF” as the destination. Statements print upright; wide tables print sideways.',
-  noReader: 'This file is a PDF or a picture. Financials reads those with Claude, using your own API key. Add the key once, below.',
   sentTo: 'sent to Anthropic, with your key',
-  importReady: (model: string, key: string) => `Excel and CSV files are read here, in your browser. PDFs and photos are read by ${model} with your key (${key}), after you press Send to Claude. Change it under Data & settings.`,
-  importNotReady: 'Excel and CSV files are read here, in your browser. To read PDFs and photos, add a Claude API key below.',
-  matchNotReady: ['Choose a line for each payment below. With a Claude API key, Claude can propose them: add it under ', 'Data & settings', '.'] as readonly [string, string, string],
+  importReady: (model: string, key: string) => `Excel, CSV and PDF files are read here, in your browser. Scans and photos are read by ${model} with your key (${key}), after you press Send to Claude. Change it under Data & settings.`,
+  importNotReady: 'Excel, CSV and PDF files are read here, in your browser, and are not sent anywhere. For a bank statement, use the PDF downloaded from your bank: scans and photos hold no text to read.',
+  /** Offered, never needed: shown when a file cannot be read here. Null where there is no key to add. */
+  withKey: ['Claude can read scans and photos too, with your own paid API key. You can add one under ', 'Data & settings', '.'] as readonly [string, string, string] | null,
+  matchNotReady: ['Choose a line for each payment below. Your choices are remembered: next time, payments to the same company are filled in for you.', '', ''] as readonly [string, string, string],
   matchSends: 'Sends these payments (description, date, amount) and the names of your tracker’s lines to Anthropic, with your key. The figures in your tracker are not sent. You can also choose every line by hand.',
   /** Shown next to "Send to Claude"; null where there is no model to choose. */
   changeModel: 'Change the model' as string | null,

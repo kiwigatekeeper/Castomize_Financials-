@@ -1,23 +1,25 @@
 import { defineConfig, type Plugin } from 'vitest/config';
 import { viteSingleFile } from 'vite-plugin-singlefile';
-import { claudeVariant } from './claude-build';
+import { claudeVariant, pdfFiles } from './claude-build';
 
 /**
  * Privacy guard for the published site.
- * connect-src allows one address only: the Claude API, used when you press
- * "Send to Claude" on a PDF or photo. The page cannot send anything anywhere
- * else: no other fetch, no XHR, no websockets. Your figures stay in your browser.
+ * connect-src allows two addresses only: the site itself, to load its own PDF
+ * reader, and the Claude API, used only when you press "Send to Claude". The page
+ * cannot send anything anywhere else: no other fetch, no XHR, no websockets.
+ * Your figures stay in your browser.
  * Only added to the production build, because the dev server needs a websocket.
  */
 function privacyGuard(): Plugin {
   const csp = [
     "default-src 'none'",
-    "script-src 'unsafe-inline'",
+    // 'self' is the PDF reader in pdf/, next to the page.
+    "script-src 'self' 'unsafe-inline'",
     "style-src 'unsafe-inline'",
     'img-src data: blob:',
     'font-src data:',
-    'connect-src https://api.anthropic.com',
-    "worker-src 'none'",
+    "connect-src 'self' https://api.anthropic.com",
+    "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
@@ -37,7 +39,7 @@ function privacyGuard(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: './',
   // "--mode claude" makes the copy that runs inside Claude, which sets its own rules for the page.
-  plugins: mode === 'claude' ? [claudeVariant(), viteSingleFile()] : [viteSingleFile(), privacyGuard()],
+  plugins: mode === 'claude' ? [claudeVariant(), pdfFiles(), viteSingleFile()] : [pdfFiles(), viteSingleFile(), privacyGuard()],
   // Fonts and the logo are embedded in the page, so the site is one self-contained file.
   build: { target: 'es2022', outDir: mode === 'claude' ? 'dist-claude' : 'dist', emptyOutDir: true, assetsInlineLimit: 1_000_000 },
   test: {

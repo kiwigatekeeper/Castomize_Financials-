@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addAnswer, checkBalance, finish, newReading, readTurns, values, writeQuestion } from '../src/claude/answer';
+import { addAnswer, finish, newReading, readTurns, values, writeQuestion } from '../src/claude/answer';
 import type { Snapshot, Store } from '../src/claude/bridge';
 import { layOut, quietRow, type Page } from '../src/claude/pages';
 import { ChangedElsewhere, pack, unpack, Vault } from '../src/claude/vault';
+import { checkBalance } from '../src/import/balance';
 import { BILL_COLUMNS, TX_COLUMNS } from '../src/import/claude';
 import { group } from '../src/import/reading.claude';
 

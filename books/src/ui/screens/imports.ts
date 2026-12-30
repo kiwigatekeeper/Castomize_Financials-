@@ -12,16 +12,16 @@ import { confirmBox } from '../host';
 import { billQueue, claudeQueue, commit, queue, reguess, sendToClaude, takeFiles, type ClaudeJob, type Pending } from '../importing';
 import { checkBills } from './bills';
 import { CLAUDE_TYPES, modelLabel, usageText } from '../../import/claude';
+import { readPdfHere, typeItIn } from '../reading-here';
 import { claudeSettings, maskKey } from '../../store/claude-settings';
-import { claudeKeyCard } from '../claude-key';
 import { words } from '../words';
 import { fillProblem } from '../../reporting/fill';
 import { fillCard, fillScreen, matchWhenOpened } from './fill';
 
 /**
- * "Import a file": bring in any Excel or CSV file, or a PDF or photo read by
- * Claude. The app guesses how it is laid out, shows exactly what it will read,
- * and keeps it only once confirmed.
+ * "Import a file": bring in any Excel, CSV or PDF file, read here in the browser,
+ * or a scan or photo read by Claude when there is a key. The app guesses how it is
+ * laid out, shows exactly what it will read, and keeps it only once confirmed.
  */
 
 const ROLE_LABELS: [ColumnRole, string][] = [
@@ -37,9 +37,16 @@ const short = (m: Money, currency?: string) => fmtMetric({ unit: 'money', curren
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function dropZone(rerender: () => void): HTMLElement {
+  const take = async (files: FileList) => {
+    // A long PDF takes a second or two.
+    drop.classList.add('busy');
+    drop.querySelector('strong')!.textContent = files.length === 1 ? `Reading ${files[0]!.name}…` : `Reading ${files.length} files…`;
+    await takeFiles(files);
+    rerender();
+  };
   const input = h('input', {
     type: 'file', accept: `.xlsx,.xlsm,.csv,.txt,.tsv,${Object.keys(CLAUDE_TYPES).map((x) => `.${x}`).join(',')}`, multiple: true, class: 'visually-hidden', id: 'any-file-input',
-    onchange: async (e: Event) => { const f = (e.target as HTMLInputElement).files; if (f) { await takeFiles(f); rerender(); } },
+    onchange: (e: Event) => { const f = (e.target as HTMLInputElement).files; if (f?.length) void take(f); },
   });
   const drop = h('label', { class: 'drop', for: 'any-file-input' },
     h('strong', null, 'Drop Excel, CSV, PDF or photo files here, or click to choose'),
@@ -50,7 +57,7 @@ function dropZone(rerender: () => void): HTMLElement {
   drop.addEventListener('drop', async (e) => {
     e.preventDefault();
     drop.classList.remove('over');
-    if (e.dataTransfer?.files) { await takeFiles(e.dataTransfer.files); rerender(); }
+    if (e.dataTransfer?.files.length) await take(e.dataTransfer.files);
   });
   return drop;
 }
@@ -58,6 +65,26 @@ function dropZone(rerender: () => void): HTMLElement {
 // ---------- checking a new file ----------
 
 let toFill: string | null = null;
+
+/** For a PDF the site read by itself: does it add up, and what to compare. */
+function readHereNote(p: Pending, rerender: () => void): HTMLElement {
+  const r = p.readHere!;
+  const first = r.kind === 'invoice' ? note('This looks like an invoice your company sent. It is kept as a document, and does not go in the Monthly tracker: its money arrives with the bank statement.')
+    : r.kind === 'table' ? note('This table was put together from the text of the PDF. Check that each figure is under the right heading.', 'warn')
+    : r.check ? note(r.check.text, r.check.ok ? undefined : 'warn')
+    : note('This statement prints no balance to check the lines against. Compare them with the original.', 'warn');
+  return h('div', { class: 'stack' }, first,
+    r.left ? note(`${plural(r.left, 'line')} with a date but no clear amount ${r.left === 1 ? 'was' : 'were'} left out.`, 'warn') : null,
+    h('p', { class: 'muted small-print' }, 'Read here, in your browser: the file was not sent anywhere.',
+      claudeSettings().key ? [' ', h('button', {
+        class: 'button small ghost',
+        onclick: () => {
+          for (const o of queue.filter((x) => x.readHere?.file === r.file)) queue.splice(queue.indexOf(o), 1);
+          claudeQueue.unshift({ file: r.file, status: 'waiting' });
+          rerender();
+        },
+      }, 'Not right? Read it with Claude')] : null));
+}
 
 function readByNote(p: Pending): HTMLElement {
   const r = p.readBy!;
@@ -175,7 +202,7 @@ function wizard(p: Pending, rerender: () => void): HTMLElement {
         h('select', { onchange: (e: Event) => { p.target = (e.target as HTMLSelectElement).value; } },
           h('option', { value: 'new', selected: p.target === 'new' }, 'A new imported file'),
           lists.map((d) => h('option', { value: d.id, selected: p.target === d.id }, `“${d.name}” (lines already there are skipped)`)))) : null),
-    p.readBy ? null : h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: p.remember, onchange: (e: Event) => { p.remember = (e.target as HTMLInputElement).checked; } }), ' Remember this layout, so the next file like it is read the same way'),
+    p.readBy || p.readHere ? null : h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: p.remember, onchange: (e: Event) => { p.remember = (e.target as HTMLInputElement).checked; } }), ' Remember this layout, so the next file like it is read the same way'),
     h('div', { class: 'actions' },
       h('button', {
         class: 'button primary', disabled: count === 0,
@@ -184,8 +211,8 @@ function wizard(p: Pending, rerender: () => void): HTMLElement {
           queue.shift();
           // A statement read by Claude goes on to the Monthly tracker, as announced before it was sent.
           const ds = app.state.datasets.find((d) => d.id === id);
-          const fills = Boolean(p.readBy) && ds?.kind === 'transactions' && fillProblem(app.state.pack, ds) === null;
-          if (fills) { matchWhenOpened(id); toFill ??= id; }
+          const fills = Boolean(p.readBy || p.readHere) && ds?.kind === 'transactions' && fillProblem(app.state.pack, ds) === null;
+          if (fills) { if (p.readBy) matchWhenOpened(id); toFill ??= id; }
           if (queue.length || billQueue.length || claudeQueue.length) { rerender(); return; }
           // After several files (or accounts), the first statement that can fill the tracker comes next.
           location.hash = `#/imports/${encodeURIComponent(toFill ?? id)}${toFill ? '/fill' : ''}`;
@@ -198,7 +225,7 @@ function wizard(p: Pending, rerender: () => void): HTMLElement {
   return page(`Check how the file is read`, null,
     h('div', { class: 'card' },
       h('h2', null, p.fileName),
-      p.readBy ? readByNote(p) : p.recognised ? note(`Recognised: same headings as “${p.recognised.name}”, read the same way as last time. Check the preview, then import.`) : note('The columns below are a guess. Change any choice that is wrong; the preview follows straight away.'),
+      p.readBy ? readByNote(p) : p.readHere ? readHereNote(p, rerender) : p.recognised ? note(`Recognised: same headings as “${p.recognised.name}”, read the same way as last time. Check the preview, then import.`) : note('The columns below are a guess. Change any choice that is wrong; the preview follows straight away.'),
       controls,
       rawPreview(p, grid, headerCells)),
     result,
@@ -210,18 +237,54 @@ function wizard(p: Pending, rerender: () => void): HTMLElement {
 const sizeText = (bytes: number) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 const kindText = (f: File) => (f.name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'Picture');
 
+/** A PDF that asks for a password: it is typed here, used once to open the file, and not kept. */
+function lockedScreen(job: ClaudeJob, fileLine: HTMLElement, remove: () => void, more: HTMLElement | null, rerender: () => void): HTMLElement {
+  const input = h('input', { type: 'password', autocomplete: 'off', 'aria-label': 'Password of this PDF', class: 'key-input' });
+  const open = async (e: Event) => {
+    e.preventDefault();
+    if (!input.value) { input.focus(); return; }
+    claudeQueue.splice(claudeQueue.indexOf(job), 1);
+    try { await readPdfHere(job.file, input.value); } catch (err) { toast(`${job.file.name}: ${(err as Error).message}`, 'error'); }
+    // Still waiting files stay behind the one just opened.
+    const back = claudeQueue.findIndex((j) => j.file === job.file);
+    if (back > 0) claudeQueue.unshift(...claudeQueue.splice(back, 1));
+    rerender();
+  };
+  return page('This PDF is locked', null, card(null, fileLine,
+    job.why === 'wrong-password' ? note('That password did not open it. Try again.', 'warn') : null,
+    h('p', null, 'Banks often protect statements with a password. It is used here to open the file, and it is not saved or sent.'),
+    h('form', { class: 'key-form', onsubmit: (e: Event) => void open(e) }, h('label', null, 'Password of this PDF', input), h('button', { class: 'button primary', type: 'submit' }, 'Open it')),
+    h('div', { class: 'actions' }, h('button', { class: 'button', onclick: remove }, 'Cancel'), more)));
+}
+
+/** A scan, a photo or a PDF the site could not make sense of, when there is no Claude to ask. */
+function unreadScreen(job: ClaudeJob, fileLine: HTMLElement, remove: () => void, more: HTMLElement | null, rerender: () => void): HTMLElement {
+  const why = job.why === 'photo' ? 'This is a picture. There is no text inside it that the site could read.'
+    : job.why === 'scan' ? 'This PDF is a scan: a picture of each page, with no text inside that the site could read.'
+    : 'No list of payments, table or invoice was recognised in this PDF.';
+  const type = async () => {
+    claudeQueue.splice(claudeQueue.indexOf(job), 1);
+    try { await typeItIn(job.file); } catch { toast('The document could not be shown. You can still type it in under Bills & receipts.', 'error'); }
+    rerender();
+  };
+  return page('The site can’t read this one', null, card(null, fileLine, note(why, 'warn'),
+    h('ul', { class: 'way-out' },
+      h('li', null, h('strong', null, 'A bank or card statement? '), 'Download it again from your bank’s website, as a PDF, Excel or CSV file. That original holds its text, and is read here in a second.'),
+      h('li', null, h('strong', null, 'A receipt or a bill? '), 'Type it in: the form opens with the document next to it.')),
+    h('div', { class: 'actions' },
+      h('button', { class: 'button primary', onclick: () => void type() }, 'Type it in as a receipt or bill'),
+      h('button', { class: 'button', onclick: remove }, 'Remove this file'), more),
+    words.withKey ? h('p', { class: 'muted small-print' }, words.withKey[0], h('a', { href: '#/data' }, words.withKey[1]), words.withKey[2]) : null));
+}
+
 function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
   const s = claudeSettings();
   const more = claudeQueue.length > 1 ? h('span', { class: 'muted' }, `Then ${claudeQueue.length - 1} more file${claudeQueue.length > 2 ? 's' : ''} to read.`) : null;
   const fileLine = h('p', { class: 'claude-file' }, h('span', { class: 'file-kind' }, kindText(job.file)), h('strong', null, job.file.name), h('span', { class: 'muted' }, sizeText(job.file.size)));
   const remove = () => { job.abort?.abort(); claudeQueue.splice(claudeQueue.indexOf(job), 1); rerender(); };
 
-  if (!s.key) {
-    return page('Read it with Claude', null,
-      card(null, fileLine, note(words.noReader),
-        h('div', { class: 'actions' }, h('button', { class: 'button', onclick: remove }, 'Cancel'), more)),
-      claudeKeyCard(rerender));
-  }
+  if (job.why === 'locked' || job.why === 'wrong-password') return lockedScreen(job, fileLine, remove, more, rerender);
+  if (!s.key) return unreadScreen(job, fileLine, remove, more, rerender);
 
   if (job.status === 'reading') {
     const status = h('p', { class: 'claude-progress', 'aria-live': 'polite' });
@@ -247,7 +310,8 @@ function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
   const sendAll = async () => { for (const j of waiting) if (claudeQueue.includes(j)) await sendToClaude(j, changed); };
   return page('Read it with Claude', null,
     card(null, fileLine,
-      job.status === 'failed' ? note(job.error ?? 'Claude could not read this file.', 'warn') : null,
+      job.status === 'failed' ? note(job.error ?? 'Claude could not read this file.', 'warn')
+        : job.why === 'scan' ? note('This PDF is a scan, with no text inside, so the site cannot read it by itself.') : job.why === 'unclear' ? note('The site found no list of payments, table or invoice in this PDF by itself.') : null,
       h('p', null, `${modelLabel(s.model)} will read it and turn it into a table. You then check every line before anything is kept.`),
       note(`This file${companyName() === 'Your company' ? ' is' : ' and your company’s name are'} ${words.sentTo}.${app.state.pack?.months.length ? ' If it is a bank or card statement, its payments are then matched to your Monthly tracker: for that, the names of your tracker’s lines are sent too.' : ''} The figures saved in Financials and your other files are never sent.`),
       h('div', { class: 'actions' },
@@ -279,12 +343,11 @@ function overview(rerender: () => void): HTMLElement {
   const ds = app.state.datasets;
   const layouts = app.state.layouts;
   return page('Import a file', null,
-    card('Bring in any spreadsheet',
+    card('Bring in any file',
       dropZone(rerender),
       claudeSettings().key
         ? h('p', { class: 'muted small-print' }, words.importReady(modelLabel(claudeSettings().model), maskKey(claudeSettings().key)))
         : h('p', { class: 'muted small-print' }, words.importNotReady)),
-    claudeSettings().key ? null : claudeKeyCard(rerender),
     ds.length ? card('Your imported files',
       h('ul', { class: 'file-list' }, ds.map((d) => h('li', null,
         h('div', { class: 'file-main' },

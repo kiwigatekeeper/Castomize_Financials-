@@ -3,7 +3,7 @@ import { Money } from '../../domain/money';
 import { ClaudeError, MAX_PAYMENTS, modelLabel, usageText } from '../../import/claude';
 import { matchLines } from '../../import/reading';
 import {
-  after, applyFill, checkBalances, fillProblem, inTracker, paymentGroups, planFill, reuseMatches, sharedLines,
+  after, applyFill, checkBalances, fillProblem, inTracker, paymentGroups, planFill, reuseMatches, sharedLines, suggestLines,
   type FillMode, type FillRow, type PaymentGroup,
 } from '../../reporting/fill';
 import { monthLabel } from '../../reporting/management';
@@ -125,7 +125,7 @@ const NOT_COUNTED = '-';
 
 function ordered(d: TransactionsDataset, groups: PaymentGroup[]): PaymentGroup[] {
   const keep = orders.get(d.id);
-  const rank = (g: PaymentGroup) => (g.line === undefined ? 0 : 1);
+  const rank = (g: PaymentGroup) => (g.line === undefined ? 0 : g.hint === 'name' ? 1 : g.hint ? 2 : 3);
   const sorted = [...groups].sort((a, b) => {
     if (keep) { const [i, j] = [keep.indexOf(a.key), keep.indexOf(b.key)]; if (i !== j) return (i < 0 ? Infinity : i) - (j < 0 ? Infinity : j); }
     return rank(a) - rank(b) || b.total.abs().compare(a.total.abs());
@@ -142,6 +142,7 @@ function paymentsTable(d: TransactionsDataset, pack: ManagementPack, groups: Pay
     return h('tr', { class: g.line === undefined ? 'undecided' : '' },
       h('td', null, h('span', { class: 'pay-text' }, name),
         h('span', { class: 'pay-sub' }, g.rows.length === 1 ? day(first.date) : `${g.rows.length} payments, ${day(first.date)} to ${day(g.rows.at(-1)!.date)}`),
+        g.hint ? h('span', { class: 'pay-hint' }, g.hint === 'before' ? 'Same line as last time' : 'Suggested from its wording: check it') : null,
         g.bills.length ? h('span', { class: 'pay-sub' }, `Receipt: ${g.bills.slice(0, 3).map((b) => [b.supplier, b.what].filter(Boolean).join(', ')).join('; ')}${g.bills.length > 3 ? '…' : ''}`) : null),
       h('td', { class: 'num' }, moneyCell(g.total, 2)),
       h('td', null, h('select', {
@@ -150,6 +151,7 @@ function paymentsTable(d: TransactionsDataset, pack: ManagementPack, groups: Pay
           const v = (e.target as HTMLSelectElement).value;
           // The receipts behind these payments follow.
           for (const t of [...g.rows, ...g.bills]) { if (v === UNDECIDED) delete t.line; else t.line = v === NOT_COUNTED ? null : v; }
+          for (const t of g.rows) { if (v === UNDECIDED) t.hint = 'no'; else delete t.hint; }
           await saveBills(app.state.bills, app.state.datasets);
           rerender();
         },
@@ -206,7 +208,9 @@ export function fillScreen(d: TransactionsDataset, rerender: () => void): HTMLEl
   const title = 'Fill the Monthly tracker';
   if (!pack || fillProblem(pack, d)) return page(title, back, fillCard(d));
 
-  if (reuseMatches(pack, d, lists())) void saveDatasets(app.state.datasets);
+  const reused = reuseMatches(pack, d, lists());
+  // Claude judges the wording better, where there is one to ask.
+  if (suggestLines(pack, d, lists(), !claudeSettings().key) + reused) void saveDatasets(app.state.datasets);
   if (onOpen.delete(d.id)) queueMicrotask(() => void matchPayments(d, rerender));
 
   const groups = paymentGroups(pack, d, app.state.bills);

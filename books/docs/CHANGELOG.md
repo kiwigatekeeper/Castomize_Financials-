@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0 · bank PDFs are read on the site itself, without a key
+
+- **Drop a PDF statement and it is read at once, in the browser.** No Claude, no API key, no cost, and the file is not sent anywhere.
+- **It proves itself**: the lines are added up against the balances printed on the statement, and the page says where to look when they do not follow.
+- Several accounts or currencies in one PDF become separate lists. Next month's statement of the same account is offered as an addition to the same list.
+- Locked PDFs ask for their password on the page; it is not kept.
+- Tables by period (a P&L, a budget) and suppliers' invoices are read too, for you to check.
+- **The Monthly tracker remembers**: a payment to the same company gets the same line as last time, whatever the reference or date in its wording. A few obvious ones are suggested from their wording. Both are marked, and one you empty stays empty.
+- A scan or a photo says plainly what to do instead. The Claude API key is now optional, under Data & settings.
+- New folder `pdf/` next to the page: Mozilla's pdf.js 6.5.438 (Apache 2.0), loaded only when a PDF is opened.
+
 ## 0.14.0 · a copy that runs inside Claude, without an API key
 
 - **Second build, `npm run build:claude`.** The same app as a private Claude page. PDFs and photos are read on the person's own Claude plan; there is no key to add. The public site's build is unchanged in what it does.

@@ -1,5 +1,5 @@
-import { Money } from '../domain/money';
 import { cellText, parseAmount } from '../import/any';
+import { checkBalance } from '../import/balance';
 import { BILL_COLUMNS, clean, ClaudeError, EXACTLY, KINDS, readReply, TITLE_AND_CURRENCY, TX_COLUMNS, type ClaudeRead } from '../import/claude';
 
 /**
@@ -179,37 +179,6 @@ function sameBill(t: Table, row: string[], before: number): number {
   const [supplier, number, date] = [at('Supplier'), at('Number'), at('Date')];
   return t.rows.findIndex((r, i) => i < before && same(r[supplier]!, row[supplier]!)
     && (r[number] ? same(r[number]!, row[number]!) : i === before - 1 && r[date] === row[date]));
-}
-
-/** Follows the money from the opening to the closing balance, as printed on the statement. */
-export function checkBalance(t: Pick<Table, 'rows' | 'columns' | 'opening' | 'closing'>): ClaudeRead['check'] {
-  if (!t.opening || !t.closing) return undefined;
-  const [date, moneyIn, moneyOut, balance] = ['Date', 'Money in', 'Money out', 'Balance'].map((c) => t.columns.indexOf(c)) as [number, number, number, number];
-  const amount = (r: string[], c: number) => { const v = parseAmount(r[c] ?? ''); return v ? Money.of(v) : null; };
-  const zero = Money.of('0');
-  const opening = Money.of(t.opening);
-  const closing = Money.of(t.closing);
-  const shown = (m: Money) => Number(m.toString()).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  // A card statement counts the other way round: what is spent adds to what is owed.
-  const run = (sign: 1 | -1) => {
-    let total = opening;
-    let wrong: string | null = null;
-    for (const r of t.rows) {
-      const change = (amount(r, moneyIn) ?? zero).minus(amount(r, moneyOut) ?? zero);
-      total = sign === 1 ? total.plus(change) : total.minus(change);
-      const printed = amount(r, balance);
-      if (!wrong && printed && !printed.minus(total).isZero()) wrong = r[date] || null;
-    }
-    return { total, wrong, off: total.minus(closing).abs() };
-  };
-  const runs = [run(1), run(-1)].sort((a, b) => a.off.compare(b.off));
-  const best = runs[0]!;
-  if (best.off.isZero()) return { ok: true, text: `The lines add up from the opening balance (${shown(opening)}) to the closing balance (${shown(closing)}) printed on the statement.` };
-  return {
-    ok: false,
-    text: `The lines do not add up to the closing balance printed on the statement: they give ${shown(best.total)}, it says ${shown(closing)}, a difference of ${shown(best.off)}. A line may be missing or misread.${best.wrong ? ` The first balance that does not follow is on ${best.wrong}: start looking there.` : ''}`,
-  };
 }
 
 /** The finished tables, through the same checks as an answer of the API. */

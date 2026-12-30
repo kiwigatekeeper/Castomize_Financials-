@@ -1,4 +1,6 @@
 import { ClaudeError } from '../import/claude';
+import { openPdfFile, PdfError, piecesOf } from '../import/pdf-file';
+import type { Piece } from '../import/statement';
 import type { PictureNote, Turn } from './answer';
 
 /**
@@ -6,9 +8,6 @@ import type { PictureNote, Turn } from './answer';
  * from a Claude page is reduced to about 1.2 megapixels, too little for the
  * small print of a scanned A4 page. So a scan is cut into strips, between two
  * lines where possible. A PDF that holds its own text gives that text as well.
- *
- * PDFs are drawn by pdf.js (Mozilla, Apache 2.0), kept beside the page and
- * loaded only when a PDF is opened. The file itself never leaves the browser.
  */
 
 const PICTURE_PIXELS = 1_180_000;
@@ -158,47 +157,8 @@ async function openPhoto(file: File): Promise<Source> {
 
 // ---------- a PDF ----------
 
-/** The few parts of pdf.js used here. */
-interface PdfText { str?: string; transform?: number[]; width?: number; height?: number }
-interface PdfViewport { width: number; height: number; transform: number[] }
-interface PdfPage {
-  getViewport(o: { scale: number }): PdfViewport;
-  getTextContent(): Promise<{ items: PdfText[] }>;
-  render(o: { canvas: HTMLCanvasElement; viewport: PdfViewport; background: string }): { promise: Promise<void>; cancel(): void };
-  cleanup(): void;
-}
-interface PdfFile { numPages: number; getPage(n: number): Promise<PdfPage> }
-interface PdfLibrary {
-  GlobalWorkerOptions: { workerSrc: string };
-  getDocument(o: Record<string, unknown>): { promise: Promise<PdfFile>; destroy(): Promise<void> };
-}
-
-const beside = (path: string) => new URL(`pdf/${path}`, document.baseURI).href;
-let library: Promise<PdfLibrary> | null = null;
-
-/** Character maps, stand-in fonts and picture decoders, fetched only when a PDF needs them. */
-const extras = new Map<string, Promise<Record<string, string>>>();
-class Extras {
-  async fetch({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
-    const file = ({ cMapUrl: 'cmaps.json', standardFontDataUrl: 'fonts.json', wasmUrl: 'decoders.json' } as Record<string, string>)[kind];
-    if (!file) throw new Error(`Unknown data: ${kind}`);
-    if (!extras.has(file)) extras.set(file, fetch(beside(file)).then((r) => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.json() as Promise<Record<string, string>>; }));
-    const data = (await extras.get(file)!)[filename];
-    if (data === undefined) throw new Error(`${filename} is not in ${file}`);
-    return Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-  }
-}
-
-function pdfLibrary(): Promise<PdfLibrary> {
-  library ??= (import(/* @vite-ignore */ beside('pdf.min.mjs')) as Promise<PdfLibrary>).then((lib) => {
-    lib.GlobalWorkerOptions.workerSrc = beside('pdf.worker.min.mjs');
-    return lib;
-  }).catch(() => { library = null; throw new ClaudeError('The PDF reader could not be loaded. Check the internet connection and try again.', true); });
-  return library;
-}
-
 /** The text of a page, laid out like the page: each piece starts in the column where it is printed. */
-export function layOut(items: { x: number; y: number; w: number; h: number; s: string }[]): string {
+export function layOut(items: Piece[]): string {
   const usable = items.filter((t) => t.s.trim() !== '');
   if (!usable.length) return '';
   const widths = usable.map((t) => t.w / Math.max(1, t.s.length)).filter((w) => w > 0).sort((a, b) => a - b);
@@ -225,22 +185,18 @@ export function layOut(items: { x: number; y: number; w: number; h: number; s: s
 }
 
 async function openPdf(file: File, signal: AbortSignal): Promise<Source> {
-  const lib = await pdfLibrary();
-  const task = lib.getDocument({
-    data: new Uint8Array(await file.arrayBuffer()),
-    BinaryDataFactory: Extras, useWorkerFetch: false, cMapUrl: 'x/', cMapPacked: true, standardFontDataUrl: 'x/', wasmUrl: beside('decoders/'),
-    enableXfa: false, stopAtErrors: false,
-  });
-  const close = () => { void task.destroy().catch(() => undefined); };
-  signal.addEventListener('abort', close, { once: true });
-  let pdf: PdfFile;
+  let opened: Awaited<ReturnType<typeof openPdfFile>>;
   try {
-    pdf = await task.promise;
+    opened = await openPdfFile(file);
   } catch (e) {
     if (signal.aborted) throw new ClaudeError('Stopped.');
-    if ((e as Error).name === 'PasswordException') throw new ClaudeError('This PDF is locked with a password. Open it, print it to a new PDF (or save a copy without the password), and drop that one.');
+    const trouble = e instanceof PdfError ? e.trouble : 'damaged';
+    if (trouble === 'library') throw new ClaudeError('The PDF reader could not be loaded. Check the internet connection and try again.', true);
+    if (trouble === 'locked') throw new ClaudeError('This PDF is locked with a password. Open it, print it to a new PDF (or save a copy without the password), and drop that one.');
     throw new ClaudeError('This PDF could not be opened. It may be damaged: open it on your computer and save a new copy, or take a screenshot of each page.');
   }
+  const { pdf, close } = opened;
+  signal.addEventListener('abort', close, { once: true });
   if (pdf.numPages > MAX_PAGES) { close(); throw new ClaudeError(`This PDF has ${pdf.numPages} pages, and ${MAX_PAGES} can be read in one go. Split it into smaller files and drop them one at a time.`); }
 
   const texts = new Map<number, string>();
@@ -249,12 +205,7 @@ async function openPdf(file: File, signal: AbortSignal): Promise<Source> {
     if (signal.aborted) throw new ClaudeError('Stopped.');
     const page = await pdf.getPage(n);
     const view = page.getViewport({ scale: 1 });
-    const [a, b, c, d, e, f] = view.transform as [number, number, number, number, number, number];
-    const items = (await page.getTextContent()).items.flatMap((t) => {
-      if (!t.str || !t.transform) return [];
-      const [, , , , tx, ty] = t.transform as [number, number, number, number, number, number];
-      return [{ s: t.str, x: a * tx + c * ty + e, y: b * tx + d * ty + f, w: t.width ?? 0, h: t.height ?? 0 }];
-    });
+    const items = piecesOf((await page.getTextContent()).items, view);
     const text = layOut(items);
     const letters = text.replace(/\s/g, '');
     const odd = (letters.match(/[\uFFFD\uE000-\uF8FF\u0000-\u001F]/g) ?? []).length;

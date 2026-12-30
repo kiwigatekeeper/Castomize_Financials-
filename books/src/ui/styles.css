@@ -571,7 +571,14 @@ a.pill:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow-s); }
 .claude-progress { margin: .25rem 0 0; color: #333; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .claude-reading .boot-spinner { animation-duration: 3s; } }
 
+.way-out { margin: 1rem 0 1.2rem; padding-left: 1.2rem; display: grid; gap: .5rem; }
+.pay-hint { display: inline-block; margin-top: .25rem; padding: .05rem .5rem; border: 2px solid var(--ink); border-radius: 999px; background: var(--yellow); font-size: .78rem; font-weight: 600; }
+.key-form + .actions { margin-top: 1rem; }
+.drop.busy { opacity: .6; pointer-events: none; }
+
 /* ---------- Bills & receipts ---------- */
+.bill-page { max-height: 560px; overflow: auto; border: 2px solid var(--ink); border-radius: var(--radius-s); }
+.bill-page img { display: block; width: 100%; }
 .bill-picture { display: block; max-width: 100%; max-height: 520px; border: 2px solid var(--ink); border-radius: var(--radius-s); }
 .bill-table td { vertical-align: top; }
 .bill-payment { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; min-width: 15rem; }

@@ -8,6 +8,7 @@ import { readXlsx } from '../import/xlsx';
 import {
   CLAUDE_TYPES, ClaudeError, MAX_PDF_BYTES, modelLabel, TX_COLUMNS, usageText, type ClaudeResult,
 } from '../import/claude';
+import type { BalanceCheckText } from '../import/balance';
 import { readFile } from '../import/reading';
 import { CURRENCIES } from '../reporting/format';
 import { usualLine } from '../reporting/bills';
@@ -15,6 +16,7 @@ import { claudeSettings } from '../store/claude-settings';
 import { addLog } from '../store/db';
 import { app, companyName, persist } from './app';
 import { toast } from './dom';
+import { readPdfHere } from './reading-here';
 
 /**
  * Every file dropped anywhere in the app comes through here. The two Castomize
@@ -44,11 +46,17 @@ export interface Pending {
   document?: boolean;
   /** Set when Claude read the file (a PDF or a photo). */
   readBy?: ReadBy;
+  /** Set when the site read a PDF by itself. `left`: dated lines without a clear amount. */
+  readHere?: { file: File; kind: 'statement' | 'table' | 'invoice'; check?: BalanceCheckText; left: number };
 }
+
+/** Why the site could not read a file by itself. */
+export type Unread = 'scan' | 'photo' | 'locked' | 'wrong-password' | 'unclear';
 
 /** A PDF or photo waiting to be sent to Claude, being read, or that could not be read. */
 export interface ClaudeJob {
   file: File;
+  why?: Unread;
   status: 'waiting' | 'reading' | 'failed';
   error?: string;
   /** The last try was cut by something that passes, such as a busy service. */
@@ -68,7 +76,9 @@ export interface BillDraft {
   bills: Bill[];
   /** The photo itself, to compare with. */
   picture: string | null;
-  readBy: ReadBy;
+  readBy?: ReadBy;
+  /** Set when the site filled in the form from a PDF's own text, or left it to be typed in. */
+  readHere?: { file: File; typed?: boolean };
 }
 
 export const billQueue: BillDraft[] = [];
@@ -84,7 +94,7 @@ export function reguess(p: Pending, given: { sheet?: number; headerRow?: number 
   Object.assign(p, { sheet: g.sheet, headerRow: g.headerRow, kind: g.kind, roles: g.roles, dayFirst: g.dayFirst, labelCol: g.labelCol, periodCols: g.periodCols });
 }
 
-function basePending(fileName: string, grids: Grid[]): Pending {
+export function basePending(fileName: string, grids: Grid[]): Pending {
   const p: Pending = {
     fileName, grids, sheet: 0, headerRow: 0, kind: 'transactions', roles: [], dayFirst: true, labelCol: 0, periodCols: [],
     name: baseName(fileName), target: 'new', remember: true, recognised: null, currency: 'SGD',
@@ -93,7 +103,7 @@ function basePending(fileName: string, grids: Grid[]): Pending {
   return p;
 }
 
-function makePending(fileName: string, grids: Grid[]): Pending {
+export function makePending(fileName: string, grids: Grid[]): Pending {
   const p = basePending(fileName, grids);
   p.currency = guessCurrency(grids[p.sheet] ?? grids[0]!);
   // A layout confirmed before, with the same headings, is used as it was.
@@ -144,7 +154,7 @@ export async function takeFiles(files: FileList | File[]): Promise<boolean> {
       } else if (CLAUDE_TYPES[ext]) {
         const limit = ext === 'pdf' ? MAX_PDF_BYTES : 40 * 1024 * 1024;
         if (file.size > limit) throw new Error(`this file is ${Math.round(file.size / 1048576)} MB. Split it into smaller files (under ${Math.round(limit / 1048576)} MB) and drop them one at a time.`);
-        claudeQueue.push({ file, status: 'waiting' });
+        if (ext === 'pdf') await readPdfHere(file); else claudeQueue.push({ file, status: 'waiting', why: 'photo' });
         waiting = true;
       } else if (ext === 'heic' || ext === 'heif') {
         toast(`${file.name}: this photo format can't be sent. On the phone, share or export it as a JPEG, then drop it again.`, 'error');

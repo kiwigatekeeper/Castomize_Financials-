@@ -29,12 +29,18 @@ export function claudeVariant(): Plugin[] {
         .replace('This app needs JavaScript. Your numbers stay in this browser.', 'This app needs JavaScript.');
     },
   };
-  const pdf: Plugin = {
+  return [swap];
+}
+
+/** Puts pdf.js (Mozilla, Apache 2.0) beside the page, in pdf/. It is only loaded when someone opens a PDF. */
+export function pdfFiles(): Plugin {
+  return {
     name: 'pdf-files',
     generateBundle() {
       const root = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
       const emit = (fileName: string, source: string | Uint8Array) => this.emitFile({ type: 'asset', fileName: `pdf/${fileName}`, source });
-      for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) emit(f, readFileSync(join(root, 'legacy/build', f)));
+      // Renamed to .js, which every web server announces as a script.
+      for (const f of ['pdf.min', 'pdf.worker.min']) emit(`${f}.js`, readFileSync(join(root, 'legacy/build', `${f}.mjs`)));
       // Kept as text in three files, each fetched only when a PDF needs it.
       const gather = (dir: string, keep: (f: string) => boolean) => JSON.stringify(Object.fromEntries(
         readdirSync(join(root, dir)).filter(keep).map((f) => [f, readFileSync(join(root, dir, f)).toString('base64')])));
@@ -45,7 +51,6 @@ export function claudeVariant(): Plugin[] {
       emit('LICENSE.txt', readFileSync(join(root, 'LICENSE')));
     },
   };
-  return [swap, pdf];
 }
 
 const SEARCH = 'A company finance app: snapshot, financial statements, year to date, outlook, monthly tracker, pipeline, ledger, bills and receipts. '
