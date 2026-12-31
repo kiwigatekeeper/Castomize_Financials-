@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { HistoricalSet } from '../src/domain/datasets';
+import { Money } from '../src/domain/money';
+import { fmtK } from '../src/reporting/format';
 import { importFinancialStatements, looksLikeFinancialStatements } from '../src/import/financial-statements';
 import { readXlsx } from '../src/import/xlsx';
 import { historicalChecks } from '../src/reporting/checks';
@@ -47,5 +50,25 @@ describe('historical checks', () => {
     expect(titles).toContain('error: FY25A (Reported): cash flow is S$500 away from the balance-sheet cash');
     expect(titles.some((t) => /info: FY25A \(Reported\): S\$500 of the change in "Accumulated losses"/.test(t))).toBe(true);
     expect(titles).toContain('info: Trade receivables stayed at S$300 from FY24A to FY25A');
+  });
+});
+
+describe('exchange rates and small amounts', () => {
+  it('adds the effect of exchange rates on cash after the net change, outside operating cash flow', () => {
+    const p = { id: 'a', label: 'FY1', basis: 'Reported', months: 12, endDate: '2025-12-31' };
+    const v = (x: string) => ({ a: x });
+    const set: HistoricalSet = {
+      kind: 'historical', sourceName: '', importedAt: '', company: '', currency: 'SGD', periods: [p], detail: [], filedPbt: {}, incomeStatementStated: {}, flags: [], warnings: [],
+      balanceSheet: { lines: [{ id: 'cash', label: 'Cash and cash equivalents', role: 'asset', group: 'current', values: v('70.00') }], stated: {} },
+      cashFlow: { lines: [{ id: 'l', label: 'Loss', section: 'operating', values: v('-50.00') }, { id: 'x', label: 'Effect of exchange rates on cash', section: 'exchange', values: v('20.00') }], stated: { 'opening-cash': v('100.00') } },
+    };
+    const cf = cashFlow(set);
+    expect(cf.rows.find((r) => r.id === 'cfo')!.values.a!.toString()).toBe('-50.00');
+    expect(cf.rows.find((r) => r.id === 'net-change')!.values.a!.toString()).toBe('-50.00');
+    expect(cf.closingDerived.a!.toString()).toBe('70.00');
+    expect(cf.rows.map((r) => r.id).indexOf('x')).toBeGreaterThan(cf.rows.map((r) => r.id).indexOf('opening-cash'));
+  });
+  it('never hides a small amount behind "S$0.0k"', () => {
+    expect([fmtK(Money.of('5')), fmtK(Money.of('-490')), fmtK(Money.of('999.4')), fmtK(Money.of('1000')), fmtK(Money.zero())]).toEqual(['S$5', '(S$490)', 'S$999.40', 'S$1.0k', 'S$0.0k']);
   });
 });

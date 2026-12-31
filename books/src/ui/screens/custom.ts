@@ -199,8 +199,8 @@ export function customScreen(rerender: () => void): HTMLElement {
     flows ? h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'How amounts are shown' },
       ([[true, 'Per month'], [false, 'Totals']] as const).map(([pm, label]) =>
         h('button', { role: 'tab', class: `tab ${view.perMonth === pm ? 'active' : ''}`, 'aria-selected': String(view.perMonth === pm), onclick: () => void update(() => { view.perMonth = pm; }) }, label))) : null,
-    h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: view.showProjection, onchange: (e: Event) => void update(() => { view.showProjection = (e.target as HTMLInputElement).checked; }) }), ' Projection and targets'),
-    h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: view.showMonths, onchange: (e: Event) => void update(() => { view.showMonths = (e.target as HTMLInputElement).checked; }) }), ' Each month'));
+    !app.state.pack ? null : h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: view.showProjection, onchange: (e: Event) => void update(() => { view.showProjection = (e.target as HTMLInputElement).checked; }) }), ' Projection and targets'),
+    !app.state.pack ? null : h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: view.showMonths, onchange: (e: Event) => void update(() => { view.showMonths = (e.target as HTMLInputElement).checked; }) }), ' Each month'));
 
   // Published figures: how the amounts are shown can be changed, not which figures are in the statement.
   const builder = app.published ? h('div', { class: 'card builder' }, settings) : h('div', { class: 'card builder' },

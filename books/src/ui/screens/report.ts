@@ -45,7 +45,7 @@ const SECTIONS: Section[] = [
   { id: 'outlook', label: 'Outlook for next quarter', needs: 'pack', onByDefault: true, wide: true },
   { id: 'monthly', label: 'Monthly tracker', needs: 'pack', onByDefault: false, wide: true },
   { id: 'pipeline', label: 'Sales pipeline', needs: 'pack', onByDefault: true, wide: true },
-  { id: 'flags', label: 'Flags raised in the workbook', needs: 'historical', onByDefault: false },
+  { id: 'flags', label: 'Notes on the filed accounts', needs: 'historical', onByDefault: false },
   { id: 'health', label: 'Health check', needs: 'any', onByDefault: false },
 ];
 
@@ -137,7 +137,7 @@ function flagsSheet(s: Section): HTMLElement {
     ? h('ol', { class: 'flag-list' }, set.flags.map((f) => h('li', null,
       h('h3', null, h('span', { class: 'flag' }, f.code), ' ', f.title, f.amount ? ` (${fmtMoney(Money.of(f.amount))})` : ''),
       h('p', { class: 'pre' }, f.what))))
-    : h('p', null, 'The workbook lists no flags.'));
+    : h('p', null, 'There are no notes.'));
 }
 
 function buildSheet(s: Section): HTMLElement {

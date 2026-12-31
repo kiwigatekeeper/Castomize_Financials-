@@ -209,14 +209,14 @@ export function buildMetrics(set: HistoricalSet | null, pack: ManagementPack | n
   add({
     id: 'operating-cash-flow', name: 'Operating cash flow', group: KEY, unit: 'money', flow: true, href: STATEMENTS,
     keywords: ['cfo', 'cash from operations', 'operating cash'],
-    about: 'Cash that came in or went out from running the business during the year, from the filed cash flow statements. This year has no cash flow yet: the bank statement import will add it.',
+    about: 'Cash that came in or went out from running the business during the year, from the filed cash flow statements. This year has no cash flow statement yet.',
     points: statementPoints(ctx, cfo, true),
   });
   if (set && cfo && capex) {
     add({
       id: 'fcf', name: 'Free cash flow', group: KEY, unit: 'money', flow: true, href: STATEMENTS,
       keywords: ['fcf', 'free cash', 'cash generation'],
-      about: `Operating cash flow minus the money spent on equipment ("${capex.label}"): the cash the business produced or used after investing in itself. Only the filed cash flow statements have it; this year needs a cash flow, which the bank statement import will add.`,
+      about: `Operating cash flow minus the money spent on equipment ("${capex.label}"): the cash the business produced or used after investing in itself. Only the filed cash flow statements have it.`,
       points: mainPeriods(set).flatMap((p) => {
         const o = cfo.values[p.id];
         if (!o) return [];

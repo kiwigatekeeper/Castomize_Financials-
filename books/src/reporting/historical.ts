@@ -188,6 +188,7 @@ export function cashFlow(set: HistoricalSet): CashFlowView {
   const cfo = total('operating');
   const cfi = total('investing');
   const cff = total('financing');
+  const exchange = total('exchange');
   const net: Row['values'] = {};
   const closingDerived: Record<string, Money> = {};
   const opening: Record<string, Money | null> = {};
@@ -195,7 +196,7 @@ export function cashFlow(set: HistoricalSet): CashFlowView {
   for (const p of set.periods) {
     net[p.id] = cfo[p.id]!.plus(cfi[p.id]!).plus(cff[p.id]!);
     opening[p.id] = val(openingStated?.[p.id]);
-    closingDerived[p.id] = (opening[p.id] ?? Money.zero()).plus(net[p.id]!);
+    closingDerived[p.id] = (opening[p.id] ?? Money.zero()).plus(net[p.id]!).plus(exchange[p.id]!);
   }
   const cashLine = set.balanceSheet.lines.find((l) => l.role === 'asset' && /^cash/i.test(l.label));
   const closingPerBalanceSheet: Record<string, Money | null> = {};
@@ -213,6 +214,7 @@ export function cashFlow(set: HistoricalSet): CashFlowView {
     { id: 'cff', label: 'Cash flow from financing activities', kind: 'subtotal', values: cff, stated: pick(stated, 'cash-flow-from-financing') },
     { id: 'net-change', label: 'Net change in cash', kind: 'total', values: net, stated: pick(stated, 'net-change-in-cash') },
     { id: 'opening-cash', label: 'Opening cash', kind: 'line', values: opening },
+    ...sectionRows('exchange'),
     { id: 'closing-derived', label: 'Closing cash (opening + net change)', kind: 'total', values: closingDerived },
     { id: 'closing-bs', label: 'Cash per balance sheet', kind: 'line', values: closingPerBalanceSheet },
   ];

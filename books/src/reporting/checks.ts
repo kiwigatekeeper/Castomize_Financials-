@@ -51,12 +51,12 @@ export function historicalChecks(set: HistoricalSet): Check[] {
     for (const p of set.periods) {
       const mine = row.values[p.id];
       const theirs = money(row.stated[p.id]);
-      if (mine && theirs && !mine.equals(theirs)) isDiffs.push(`${row.label}, ${label(p.id)}: rebuilt ${fmtMoney(mine)} vs workbook ${fmtMoney(theirs)}`);
+      if (mine && theirs && !mine.equals(theirs)) isDiffs.push(`${row.label}, ${label(p.id)}: rebuilt ${fmtMoney(mine)} vs printed ${fmtMoney(theirs)}`);
     }
   }
   out.push(isDiffs.length
-    ? { id: 'h-is', area: AREA_H, level: 'error', title: 'Income statement totals differ from the workbook', detail: isDiffs.join('\n') }
-    : { id: 'h-is', area: AREA_H, level: 'ok', title: 'Income statement rebuilt from the detailed P&L matches the workbook', detail: 'Every subtotal, every period.' });
+    ? { id: 'h-is', area: AREA_H, level: 'error', title: 'Income statement totals differ from the printed ones', detail: isDiffs.join('\n') }
+    : { id: 'h-is', area: AREA_H, level: 'ok', title: 'Income statement rebuilt from the detailed P&L matches the printed totals', detail: 'Every subtotal, every period.' });
 
   // 3. Balance sheet balances, and our totals match.
   const bs = balanceSheet(set);
@@ -72,10 +72,10 @@ export function historicalChecks(set: HistoricalSet): Check[] {
     for (const p of set.periods) {
       const mine = row.values[p.id];
       const theirs = money(row.stated[p.id]);
-      if (mine && theirs && !mine.equals(theirs)) bsDiffs.push(`${row.label}, ${label(p.id)}: rebuilt ${fmtMoney(mine)} vs workbook ${fmtMoney(theirs)}`);
+      if (mine && theirs && !mine.equals(theirs)) bsDiffs.push(`${row.label}, ${label(p.id)}: rebuilt ${fmtMoney(mine)} vs printed ${fmtMoney(theirs)}`);
     }
   }
-  if (bsDiffs.length) out.push({ id: 'h-bs-totals', area: AREA_H, level: 'error', title: 'Balance sheet totals differ from the workbook', detail: bsDiffs.join('\n') });
+  if (bsDiffs.length) out.push({ id: 'h-bs-totals', area: AREA_H, level: 'error', title: 'Balance sheet totals differ from the printed ones', detail: bsDiffs.join('\n') });
 
   // 4. Cash flow ties to the balance sheet, and opening cash to last year's closing cash.
   const cf = cashFlow(set);
@@ -121,7 +121,7 @@ export function historicalChecks(set: HistoricalSet): Check[] {
         out.push({
           id: `h-reserve-${p.id}`, area: AREA_H, level: flagged.length ? 'info' : 'warn',
           title: `${label(p.id)}: ${fmtMoney(unexplained.abs())} of the change in "${reserve.label}" is not the year's result`,
-          detail: `Opening ${fmtMoney(open)} + result ${fmtMoney(result)} would give ${fmtMoney(open.plus(result))}, but the balance sheet shows ${fmtMoney(close)}.${flagged.length ? ` This matches flag ${flagged.join(', ')} in the workbook.` : ' Look for a prior-period adjustment.'}`,
+          detail: `Opening ${fmtMoney(open)} + result ${fmtMoney(result)} would give ${fmtMoney(open.plus(result))}, but the balance sheet shows ${fmtMoney(close)}.${flagged.length ? ` See note ${flagged.join(', ')} on the filed accounts.` : ' Look for a prior-period adjustment.'}`,
         });
       }
     }
@@ -144,7 +144,7 @@ export function historicalChecks(set: HistoricalSet): Check[] {
   }
 
   if (set.flags.length) {
-    out.push({ id: 'h-flags', area: AREA_H, level: 'info', title: `The workbook lists ${set.flags.length} issues found in the filed accounts`, detail: set.flags.map((f) => `${f.code} – ${f.title}`).join('\n') });
+    out.push({ id: 'h-flags', area: AREA_H, level: 'info', title: `${set.flags.length} note${set.flags.length === 1 ? '' : 's'} on the filed accounts`, detail: set.flags.map((f) => `${f.code} – ${f.title}`).join('\n') });
   }
   for (const w of set.warnings) out.push({ id: `h-import-${w}`, area: AREA_H, level: 'warn', title: 'Import note', detail: w });
   return out;

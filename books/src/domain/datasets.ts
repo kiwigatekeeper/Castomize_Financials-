@@ -37,7 +37,7 @@ export interface HistLine {
   flag?: string;
   role?: BalanceRole; // balance sheet only
   group?: 'current' | 'non-current'; // balance sheet only
-  section?: 'operating' | 'investing' | 'financing'; // cash flow only
+  section?: 'operating' | 'investing' | 'financing' | 'exchange'; // cash flow only; "exchange" is the effect of exchange rates on cash
 }
 
 export interface HistFlag {

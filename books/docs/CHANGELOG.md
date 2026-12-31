@@ -8,6 +8,7 @@
 - *Data & settings* lists the documents behind the figures and every update.
 - Figures saved in a browser before the first publication are kept, not shown any more, and can be downloaded.
 - The page can no longer reach any other address, not even OpenRouter or the Claude API.
+- The effect of exchange rates on cash has its own line in the cash flow statement, outside operating cash flow. Small amounts show in full on tiles (S$5, not S$0.0k).
 - The copy that runs inside Claude (`npm run build:claude`) keeps *Import a file*. It also prepares the figures; `tools/lock-figures.ts` locks them.
 
 ## 0.16.0 · any financial document, put in the right sections

@@ -13,7 +13,7 @@ export type StatementTab = 'is' | 'bs' | 'cf';
 let showAll = false;
 let tab: StatementTab = 'is';
 
-/** One calculated row: the figures the app adds up, marked ! where the workbook shows something else. */
+/** One calculated row: the figures the app adds up, marked ! where the document shows something else. */
 function rowView(r: Row, periods: HistPeriod[], decimals: number, extraClass = ''): HTMLElement {
   if (r.kind === 'heading') return h('tr', { class: 'row-heading' }, h('td', { colspan: periods.length + 1 }, r.label));
   return h('tr', { class: `row-${r.kind} ${extraClass}` },
@@ -22,8 +22,8 @@ function rowView(r: Row, periods: HistPeriod[], decimals: number, extraClass = '
       const v = r.values[p.id] ?? null;
       const stated = r.stated?.[p.id];
       const differs = v && stated != null && !v.equals(Money.of(stated));
-      return h('td', { class: `num ${v?.isNegative() ? 'neg' : ''} ${differs ? 'differs' : ''}`, title: differs ? `The workbook shows ${fmtMoney(Money.of(stated!))}` : undefined },
-        fmtNum(v, decimals), differs ? h('span', { class: 'diff-mark', 'aria-label': 'differs from the workbook' }, '!') : '');
+      return h('td', { class: `num ${v?.isNegative() ? 'neg' : ''} ${differs ? 'differs' : ''}`, title: differs ? `The document shows ${fmtMoney(Money.of(stated!))}` : undefined },
+        fmtNum(v, decimals), differs ? h('span', { class: 'diff-mark', 'aria-label': 'differs from the document' }, '!') : '');
     }));
 }
 
@@ -102,7 +102,7 @@ export function statementsScreen(rerender: () => void): HTMLElement {
       ? 'Each line of the detailed P&L has its own box. The bold rows are totals and add up by themselves.'
       : 'Type in the boxes; totals add up by themselves. Press Enter or click elsewhere to save.'
     : tab === 'is'
-      ? 'Rebuilt from every line of the detailed P&L, then compared with the workbook. A figure marked ! differs.'
+      ? 'Rebuilt from every line of the detailed P&L, then compared with the printed totals. A figure marked ! differs.'
       : tab === 'bs'
         ? 'Totals are added up again from the lines. Assets must equal liabilities + equity.'
         : 'Rebuilt from the movements. The last two rows must match.';
@@ -112,11 +112,11 @@ export function statementsScreen(rerender: () => void): HTMLElement {
       h('div', { class: 'toolbar' }, tabs,
         h('label', { class: 'toggle', 'data-keep': '' },
           h('input', { type: 'checkbox', checked: showAll, onchange: (e: Event) => { showAll = (e.target as HTMLInputElement).checked; rerender(); } }),
-          ' Show "as reported" columns too')),
+          ' Show years as first reported too')),
       note(explain),
       app.editing ? editableTable(set, tab, periods, d, rerender) : statementTable(statementRows(set, tab), periods, d)),
-    set.flags.length ? card('Flags raised in the workbook',
-      h('p', { class: 'muted' }, 'Issues found in the filed accounts, as written in the Flags sheet. Badges in the tables point here.'),
+    set.flags.length ? card('Notes on the filed accounts',
+      h('p', { class: 'muted' }, 'What to know when you compare these years.'),
       h('div', { class: 'flags' }, set.flags.map((f) => h('details', { class: 'flag-item' },
         h('summary', null, h('span', { class: 'flag' }, f.code), ' ', f.title, f.amount ? h('span', { class: 'muted' }, ` · ${fmtMoney(Money.of(f.amount))}`) : null),
         h('p', { class: 'pre' }, f.what),

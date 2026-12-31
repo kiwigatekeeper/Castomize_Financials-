@@ -47,6 +47,8 @@ export function fmtNum(m: Money | null | undefined, decimals = 0): string {
 
 export function fmtK(m: Money | null | undefined): string {
   if (!m) return '–';
+  // Below a thousand, "S$0.0k" would hide what is left: the amount is shown as it is.
+  if (!m.isZero() && m.amount.abs().lessThan(1000)) return fmtMoney(m);
   const k = m.amount.dividedBy(1000);
   const text = formatDecimal(k, 1);
   if (text.startsWith('(')) return `(S$${text.slice(1, -1)}k)`;
