@@ -172,7 +172,7 @@ function setPrintFooter(text: string): void {
 
 export function reportScreen(rerender: () => void): HTMLElement {
   if (!hasData()) {
-    return page('Export PDF', null, emptyState('Nothing to export yet', 'Load your spreadsheets first, then come back here to make the investor report.', { label: 'Load spreadsheets', href: '#/data' }));
+    return page('Export PDF', null, emptyState('Nothing to export yet', words.empty, words.emptyAction));
   }
   const o = loadOptions();
   const choices = SECTIONS.filter(available);

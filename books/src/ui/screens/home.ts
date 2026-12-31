@@ -15,9 +15,9 @@ export function homeScreen(): HTMLElement {
   const { pack, historical } = app.state;
   if (!pack && !historical) {
     return page('Welcome', null, emptyState(
-      'No numbers yet. Feed me a document!',
-      words.welcome,
-      { label: 'Import a file', href: '#/imports' }));
+      app.published ? 'No figures here yet' : words.welcomeTitle,
+      app.published ? words.empty : words.welcome,
+      app.published ? undefined : words.welcomeAction));
   }
 
   const checks = [
@@ -99,7 +99,7 @@ export function homeScreen(): HTMLElement {
       return p ? [kpi(label, id === 'gross-margin' ? fmtPct(p.value) : fmtK(Money.of(p.value)), p.period)] : [];
     });
     if (tiles.length) blocks.push(group('Latest filed year', h('div', { class: 'kpis' }, tiles)));
-    blocks.push(note('To see this year’s run rate, burn and runway, bring in this year’s figures under Import a file: a P&L for the year so far, or a bank statement.'));
+    blocks.push(note(words.onlyYears));
   }
 
   return page('Investor snapshot',

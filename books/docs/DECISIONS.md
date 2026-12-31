@@ -47,3 +47,7 @@ The person wanted any document read without an API key. A Claude plan cannot pow
 ## 015 · Figures from a document go to sections only through one page
 Whatever read the document, the same page (*Where each figure goes*) shows every figure with its destination before anything is written, never replaces a figure without being asked, and leaves one entry in History that undoes all of it.
 
+## 016 · Figures on a public site, locked (changes 001, 011 and 014)
+Reading documents on the site needed an AI, and every AI the site could reach was paid, busy or not private. The owner now gives documents to Claude in a chat, and wants colleagues and investors to see the result on the public site. GitHub Pages cannot check a password, so the figures themselves are encrypted: AES-256-GCM, with a new key for each publication, sealed to a P-256 public key (ECDH, HKDF). The private key is in the file too, wrapped with a key made from the password (PBKDF2-SHA-256, 600,000 rounds). Because the file is public and can be attacked at leisure, the password is always generated (16 characters, about 79 bits) and cannot be chosen. The person who publishes only needs the public half, so the password never appears in a chat. **Trade-off:** one password opens everything for everyone; old locked files stay in the repository's history; a lost password cannot be recovered, only replaced.
+
+The code that reads files with OpenRouter or an API key is no longer part of any build. It stays in the source, with its tests, in case the choice is made again.

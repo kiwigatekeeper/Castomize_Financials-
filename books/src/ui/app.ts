@@ -1,7 +1,7 @@
 import type { Journal } from '../domain/journal';
 import { setNegativeStyle } from '../reporting/format';
 import { buildMetrics, type Metric } from '../reporting/metrics';
-import { addLog, loadJournals, loadState, saveState, type LogEntry, type SavedState } from '../store/db';
+import { addLog, loadJournals, loadState, saveState, showPublished, type Backup, type LogEntry, type SavedState } from '../store/db';
 
 /** The app's in-memory copy of what is stored in this browser. */
 export const app = {
@@ -11,7 +11,15 @@ export const app = {
   dirty: false,
   /** The Edit figures switch. Off when the app opens, so nothing changes by accident. */
   editing: false,
+  /** The day the figures shown were published with the site. Null when they are this browser's own, and can be changed. */
+  published: null as string | null,
 };
+
+/** Shows the figures published with the site, for reading only. */
+export function readOnly(figures: Backup): void {
+  showPublished(figures);
+  app.published = figures.exportedAt;
+}
 
 export async function boot(): Promise<void> {
   app.state = await loadState();

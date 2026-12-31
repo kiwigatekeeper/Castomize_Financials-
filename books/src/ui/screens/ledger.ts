@@ -57,7 +57,9 @@ export function ledgerScreen(rerender: () => void): HTMLElement {
   const blocks: HTMLElement[] = [];
   const opening = journals.find((j) => j.source === 'OPENING_BALANCE' && !j.reversedById);
 
-  if (!opening && historical) {
+  if (app.published && !journals.length) {
+    blocks.push(note('The ledger has not been started yet.'));
+  } else if (!opening && historical && !app.published) {
     const period = mainPeriods(historical).at(-1)!;
     const lines = balanceLinesFor(historical, period.id);
     app.state.openingMapping = guessMapping(lines, app.state.openingMapping);
@@ -105,7 +107,7 @@ export function ledgerScreen(rerender: () => void): HTMLElement {
         },
       }, 'Post opening balances')));
   } else if (!historical && !journals.length) {
-    blocks.push(note('Load the financial statements first: the ledger starts from the last balance sheet.', 'warn'));
+    blocks.push(note('The ledger starts from the last balance sheet, so it needs the financial statements first.'));
   }
 
   if (journals.length) {
@@ -165,7 +167,7 @@ export function ledgerScreen(rerender: () => void): HTMLElement {
       chain));
   }
 
-  blocks.push(card('What comes next',
+  if (!app.published) blocks.push(card('What comes next',
     h('p', null, 'After the opening balances, the ledger grows from your documents: bank statements, bills, receipts, your sales invoices and funding papers. Those screens are the next build phases (see docs/ROADMAP.md).')));
 
   return page('Ledger', null, ...blocks);

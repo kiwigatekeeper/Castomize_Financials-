@@ -2,7 +2,7 @@
   "name": "books",
   "version": "0.1.0",
   "private": true,
-  "description": "Local-first accounting and investor reporting for one company. Your numbers never leave your browser.",
+  "description": "Accounting and investor reporting for one company. The figures published with the site are locked with a password.",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -5,10 +5,11 @@ import { app } from '../app';
 import { card, emptyState, kpi, note, page, table } from '../components';
 import { h, toast } from '../dom';
 import { saveBar } from './outlook';
+import { words } from '../words';
 
 export function pipelineScreen(rerender: () => void): HTMLElement {
   const pack = app.state.pack;
-  if (!pack) return page('Pipeline', null, emptyState('No pipeline loaded', 'Import the YTD / projections workbook.', { label: 'Load spreadsheets', href: '#/data' }));
+  if (!pack || (app.published && !pack.pipeline.deals.length)) return page('Pipeline', null, emptyState('No deals yet', words.empty, words.emptyAction));
   const pipe = pack.pipeline;
   const sum = pipelineSummary(pack);
   const dirty = () => { app.dirty = true; rerender(); };

@@ -213,3 +213,9 @@ export function withoutBill(bills: Bill[], payments: Payments): Payment[] {
   const taken = takenBy(bills);
   return payments.list.filter((p) => p.row.line !== null && !taken.has(p.key) && Money.of(p.row.amount).isNegative()).reverse();
 }
+
+/** A bill or receipt with nothing in it yet. */
+export const newBill = (from: Partial<Bill> = {}): Bill => ({
+  id: `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+  type: 'receipt', supplier: '', date: '', due: null, number: '', what: '', currency: 'SGD', total: '', gst: null, source: null, addedAt: new Date().toISOString(), ...from,
+});

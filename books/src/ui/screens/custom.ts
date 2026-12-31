@@ -6,6 +6,7 @@ import { card, chart, emptyState, note, page } from '../components';
 import { clear, h, toast } from '../dom';
 import { confirmBox } from '../host';
 import { BASIS_COLOUR, fmtMetric } from './metric';
+import { words } from '../words';
 
 /**
  * "My statements": pick any figures and see them side by side, period by period,
@@ -152,12 +153,13 @@ function templateCards(all: Metric[], rerender: () => void): HTMLElement {
 
 export function customScreen(rerender: () => void): HTMLElement {
   if (!hasData()) {
-    return page('My statements', null, emptyState('No numbers yet', 'Load your spreadsheets first; then you can build statements from any figure.', { label: 'Load spreadsheets', href: '#/data' }));
+    return page('My statements', null, emptyState('No figures yet', words.empty, words.emptyAction));
   }
   const all = allMetrics();
   const views = app.state.customViews;
   const view = views.find((v) => v.id === currentId) ?? views[0] ?? null;
   const showTemplates = !view || creating;
+  if (!view && app.published) return page('My statements', null, emptyState('No statement of this kind yet', words.empty, words.emptyAction));
 
   // Statement tabs and "new".
   const tabs = views.length ? h('div', { class: 'toolbar' }, h('div', { class: 'tabs', role: 'tablist' },
@@ -165,7 +167,7 @@ export function customScreen(rerender: () => void): HTMLElement {
       role: 'tab', class: `tab ${!showTemplates && v.id === view?.id ? 'active' : ''}`, 'aria-selected': String(!showTemplates && v.id === view?.id),
       onclick: () => { currentId = v.id; creating = false; rerender(); },
     }, v.name)),
-    h('button', { role: 'tab', class: `tab tab-new ${showTemplates ? 'active' : ''}`, onclick: () => { creating = true; rerender(); } }, '+ New statement'))) : null;
+    app.published ? null : h('button', { role: 'tab', class: `tab tab-new ${showTemplates ? 'active' : ''}`, onclick: () => { creating = true; rerender(); } }, '+ New statement'))) : null;
 
   if (showTemplates) {
     return page('My statements', null,
@@ -200,7 +202,8 @@ export function customScreen(rerender: () => void): HTMLElement {
     h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: view.showProjection, onchange: (e: Event) => void update(() => { view.showProjection = (e.target as HTMLInputElement).checked; }) }), ' Projection and targets'),
     h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: view.showMonths, onchange: (e: Event) => void update(() => { view.showMonths = (e.target as HTMLInputElement).checked; }) }), ' Each month'));
 
-  const builder = h('div', { class: 'card builder' },
+  // Published figures: how the amounts are shown can be changed, not which figures are in the statement.
+  const builder = app.published ? h('div', { class: 'card builder' }, settings) : h('div', { class: 'card builder' },
     h('div', { class: 'builder-head' },
       h('label', { class: 'stack view-name' }, 'Statement name',
         h('input', { value: view.name, maxlength: 60, onchange: (e: Event) => void update(() => { view.name = (e.target as HTMLInputElement).value.trim() || view.name; }) })),
@@ -215,11 +218,11 @@ export function customScreen(rerender: () => void): HTMLElement {
     settings);
 
   const body = view.metricIds.length
-    ? customStatementBody(view, all, {
+    ? customStatementBody(view, all, app.published ? undefined : {
       move: (i, by) => void update(() => { const ids = view.metricIds; [ids[i], ids[i + by]] = [ids[i + by]!, ids[i]!]; }),
       remove: (i) => void update(() => { view.metricIds.splice(i, 1); }),
     })
-    : [note('This statement is empty. Add a figure with the box above.')];
+    : [note(app.published ? 'This statement is empty.' : 'This statement is empty. Add a figure with the box above.')];
 
   return page('My statements',
     h('a', { class: 'button small', href: '#/report' }, 'Put in the PDF'),

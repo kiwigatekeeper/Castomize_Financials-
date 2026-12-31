@@ -12,7 +12,7 @@ import type { BalanceCheckText } from '../import/balance';
 import { isOffice } from '../import/office';
 import { readFile } from '../import/reading';
 import { CURRENCIES } from '../reporting/format';
-import { usualLine } from '../reporting/bills';
+import { newBill, usualLine } from '../reporting/bills';
 import { cell, makeTable, whole, yearEndOf, type PlaceTable } from '../reporting/place';
 import { addLog } from '../store/db';
 import { reader, readerLabel, readerName } from '../store/reader';
@@ -293,11 +293,6 @@ function pendingFromClaude(fileName: string, model: string, res: ClaudeResult): 
   p.readBy = { model, inputTokens: res.inputTokens, outputTokens: res.outputTokens, notes: read.notes, check: read.check };
   return p;
 }
-
-export const newBill = (from: Partial<Bill> = {}): Bill => ({
-  id: `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
-  type: 'receipt', supplier: '', date: '', due: null, number: '', what: '', currency: 'SGD', total: '', gst: null, source: null, addedAt: new Date().toISOString(), ...from,
-});
 
 function draftFromClaude(file: File, model: string, res: ClaudeResult): BillDraft {
   const { read } = res;

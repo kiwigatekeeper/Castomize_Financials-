@@ -39,7 +39,7 @@ export function searchBox(): HTMLElement {
     results = q ? searchMetrics(all(), q) : SUGGESTED.map((id) => all().find((m) => m.id === id)).filter((m): m is Metric => Boolean(m));
     active = results.length ? Math.min(Math.max(active, 0), results.length - 1) : -1;
     clear(list);
-    if (!hasData()) list.append(h('li', { class: 'sr-empty' }, 'Load your spreadsheets first, on the Data page.'));
+    if (!hasData()) list.append(h('li', { class: 'sr-empty' }, 'There are no figures to search yet.'));
     else if (!results.length) list.append(h('li', { class: 'sr-empty' }, `No figure matches “${q}”. Try revenue, cash, salary or a line name.`));
     else {
       if (!q) list.append(h('li', { class: 'sr-head', role: 'presentation' }, 'Popular figures'));
@@ -88,7 +88,7 @@ export function searchBox(): HTMLElement {
     list);
 }
 
-const placeholder = () => (anyData() ? 'Search a figure: revenue, cash, burn…' : 'Load spreadsheets to search figures');
+const placeholder = () => (anyData() ? 'Search a figure: revenue, cash, burn…' : 'No figures to search yet');
 
 /** Keeps the search bar's hint in step with whether spreadsheets are loaded. */
 export function syncSearch(): void {

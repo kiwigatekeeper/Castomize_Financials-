@@ -4,6 +4,7 @@ import { latestPoint, type Basis, type Metric, type MetricPoint, type Unit } fro
 import { allMetrics } from '../app';
 import { card, chart, emptyState, kpi, note, page, table } from '../components';
 import { h } from '../dom';
+import { words } from '../words';
 
 /** A figure written the way its unit needs: an amount in its currency, %, a count or months. */
 export function fmtMetric(of: Unit | { unit: Unit; currency?: string }, v: Dec | null, short = false): string {
@@ -96,8 +97,8 @@ export function metricScreen(rerender: () => void, param = ''): HTMLElement {
   if (!m) {
     return page('Figure not found', null, emptyState(
       metrics.length ? 'This figure is not in your numbers' : 'No numbers yet',
-      metrics.length ? 'Use the search bar at the top to find another one, for example revenue, cash or burn.' : 'Load your spreadsheets first; then every figure can be searched.',
-      metrics.length ? undefined : { label: 'Load spreadsheets', href: '#/data' }));
+      metrics.length ? 'Use the search bar at the top to find another one, for example revenue, cash or burn.' : words.empty,
+      metrics.length ? undefined : words.emptyAction));
   }
   const related = metrics.filter((x) => x.group === m.group && x.id !== m.id).slice(0, 14);
   const pageName = m.points[0]?.page ?? '';

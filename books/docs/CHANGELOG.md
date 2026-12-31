@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17.0 · figures published with the site, behind a password
+
+- **"Import a file" is gone from the site.** Documents are given to Claude in a chat; Claude prepares the figures and publishes them. The free AI, the API key and the PDF reader (`pdf/`) went with it, and an old key left in the browser is removed.
+- **One password for everyone who may read.** The figures are published in `figures.json`, encrypted. The password is made in the browser and never handed over: the setup code sent to Claude can lock figures, not open them.
+- **Published figures are for reading**: no editing, no *Edit figures* switch. *Stay signed in on this device* is a choice, and *Sign out* undoes it.
+- *Data & settings* lists the documents behind the figures and every update.
+- Figures saved in a browser before the first publication are kept, not shown any more, and can be downloaded.
+- The page can no longer reach any other address, not even OpenRouter or the Claude API.
+- The copy that runs inside Claude (`npm run build:claude`) keeps *Import a file*. It also prepares the figures; `tools/lock-figures.ts` locks them.
+
 ## 0.16.0 · any financial document, put in the right sections
 
 - **Where each figure goes.** A P&L, a balance sheet, a cash flow statement or a list of key figures no longer stops at an imported file: a new page shows every line, says what it is (revenue, staff cost, cash…) and where each period goes: Financial statements, Year to date, the Monthly tracker or the Outlook. Everything can be corrected, and nothing is saved before *Confirm*.

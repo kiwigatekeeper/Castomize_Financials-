@@ -4,12 +4,13 @@ import { perMonth, runway, summarise, ytdAmounts, ytdLabel } from '../../reporti
 import { app, persist } from '../app';
 import { card, chart, emptyState, figureInput, kpi, moneyCell, note, page, palette, table, toNumber } from '../components';
 import { h, toast } from '../dom';
+import { words } from '../words';
 
 interface PnlRow { label: string; amount: Money; kind?: 'subtotal' | 'total' | 'pct'; pct?: string }
 
 export function ytdScreen(rerender: () => void = () => undefined): HTMLElement {
   const pack = app.state.pack;
-  if (!pack) return page('Year to date', null, emptyState('No YTD figures loaded', 'Import the YTD / projections workbook.', { label: 'Load spreadsheets', href: '#/data' }));
+  if (!pack) return page('Year to date', null, emptyState('No figures for this year yet', words.empty, words.emptyAction));
   const d = app.state.settings.tableDecimals;
   const s = summarise(pack, ytdAmounts(pack));
   const months = pack.ytdMonths;

@@ -2,6 +2,7 @@ import logoUrl from './assets/logo.png';
 import { app } from './app';
 import { h } from './dom';
 import { storageBadge } from './host';
+import { canImport } from './importing-parts';
 import { searchBox, syncSearch } from './search';
 import { words } from './words';
 
@@ -41,11 +42,11 @@ export const NAV: NavEntry[] = [
   { path: 'pipeline', label: 'Pipeline', tone: 'pink' },
   {
     label: 'Financials', tone: 'lilac', items: [
-      { path: 'imports', label: 'Import a file', hint: 'Any Excel or CSV: bank statements, P&Ls, lists' },
+      ...(canImport ? [{ path: 'imports', label: 'Import a file', hint: 'Any Excel or CSV: bank statements, P&Ls, lists' }] : []),
       { path: 'bills', label: 'Bills & receipts', hint: 'What you bought, and the payment behind it' },
       { path: 'ledger', label: 'Ledger', hint: 'Journals and trial balance' },
       { path: 'health', label: 'Health check', hint: 'Every total checked again' },
-      { path: 'data', label: 'Data & settings', hint: 'Import, backups, settings' },
+      { path: 'data', label: 'Data & settings', hint: canImport ? 'Import, backups, settings' : 'Documents behind the figures, backups, settings' },
     ],
   },
 ];
@@ -55,6 +56,10 @@ const isGroup = (e: NavEntry): e is NavGroup => 'items' in e;
 export const MENU_ORDER: string[] = NAV.flatMap((e) => (isGroup(e) ? e.items.map((i) => i.path) : [e.path]));
 const labelOf = (path: string) => NAV.flatMap((e): NavItem[] => (isGroup(e) ? e.items : [e])).find((i) => i.path === path)?.label;
 const toneOf = (path: string): Tone => NAV.find((e) => (isGroup(e) ? e.items.some((i) => i.path === path) : e.path === path))?.tone ?? 'yellow';
+
+export const longDay = (iso: string) => new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'long', year: 'numeric' });
+/** The label at the top for published figures: how fresh they are. */
+const publishedBadge = (iso: string) => h('span', { class: 'local-badge', title: 'These figures are private and for reading only.' }, `Updated ${new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}`);
 
 interface Shell {
   nav: HTMLElement;
@@ -165,7 +170,7 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
     h('span', { class: 'app-name' }, 'Financials'),
     searchBox(),
     h('div', { class: 'masthead-end' },
-      storageBadge(),
+      app.published ? publishedBadge(app.published) : storageBadge(),
       exportButton));
 
   const editSwitch = h('button', {
@@ -184,11 +189,11 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
       links,
       phoneMenu(),
       unsaved,
-      editSwitch),
+      app.published ? null : editSwitch),
     band);
 
   const main = h('main');
-  const footer = h('footer', { class: 'footer' }, words.footer);
+  const footer = h('footer', { class: 'footer' }, app.published ? `Figures updated on ${longDay(app.published)}. They are private: only people with the password can open them.` : words.footer);
   root.replaceChildren(masthead, h('div', { class: 'layout' }, nav, main), footer);
 
   /** Puts the highlight on the current page, and tells sticky bars how much room the menu takes at the top. */

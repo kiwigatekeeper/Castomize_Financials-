@@ -5,6 +5,7 @@ import { app } from '../app';
 import { card, chart, emptyState, lineColors, moneyCell, note, page, palette, plainFigure } from '../components';
 import { h, toast } from '../dom';
 import { saveBar } from './outlook';
+import { words } from '../words';
 
 function parse(raw: string): string | null | 'bad' {
   const t = raw.replace(/,/g, '').replace(/^\((.*)\)$/, '-$1').trim();
@@ -14,7 +15,7 @@ function parse(raw: string): string | null | 'bad' {
 
 export function monthlyScreen(rerender: () => void): HTMLElement {
   const pack = app.state.pack;
-  if (!pack) return page('Monthly tracker', null, emptyState('No tracker loaded', 'Import the YTD / projections workbook.', { label: 'Load spreadsheets', href: '#/data' }));
+  if (!pack) return page('Monthly tracker', null, emptyState('No monthly figures yet', words.empty, words.emptyAction));
   if (!pack.months.length) return page('Monthly tracker', null, note('The workbook had no Monthly Actuals sheet.', 'warn'));
   const d = app.state.settings.tableDecimals;
   const t = tracker(pack);

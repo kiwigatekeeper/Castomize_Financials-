@@ -1,9 +1,7 @@
 import type { Bill } from '../../domain/datasets';
 import { Money } from '../../domain/money';
-import { costText } from '../../import/claude';
-import { readerLabel, readerName } from '../../store/reader';
 import {
-  allPayments, candidates, duplicateOf, matchBills, paymentFor, setLine, settle, statusOf, takenBy, usualLine, withoutBill,
+  allPayments, candidates, duplicateOf, matchBills, newBill, paymentFor, setLine, settle, statusOf, takenBy, usualLine, withoutBill,
   type BillStatus, type Payment, type Payments,
 } from '../../reporting/bills';
 import { CURRENCIES, fmtMoney, inCurrency } from '../../reporting/format';
@@ -12,7 +10,8 @@ import { app } from '../app';
 import { card, emptyState, kpi, note, page, parseFigure } from '../components';
 import { h, toast } from '../dom';
 import { confirmBox } from '../host';
-import { billQueue, claudeQueue, newBill, queue, type BillDraft } from '../importing';
+import { canImport } from '../importing-parts';
+import { words } from '../words';
 
 /**
  * "Bills & receipts": what was bought, from whom, and which bank payment settled
@@ -20,11 +19,11 @@ import { billQueue, claudeQueue, newBill, queue, type BillDraft } from '../impor
  * what a payment was for, what is still to pay, and which payments have no proof.
  */
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local
 const money = (amount: string | Money, currency = 'SGD') => inCurrency(fmtMoney(typeof amount === 'string' ? Money.of(amount) : amount, { decimals: 2 }), currency);
-const word = (b: Bill) => (b.type === 'bill' ? 'bill' : 'receipt');
+export const word = (b: Bill) => (b.type === 'bill' ? 'bill' : 'receipt');
 const save = () => saveBills(app.state.bills, app.state.datasets);
 
 // ---------- the form (checking, editing and typing in) ----------
@@ -46,7 +45,7 @@ function lineSelect(line: string | null | undefined, label: string, choose: (lin
  * The fields of one bill. They write straight into it; only the choice "receipt or
  * bill" redraws the page, so moving from box to box never loses the cursor.
  */
-function billForm(b: Bill, others: Bill[], rerender: () => void): HTMLElement {
+export function billForm(b: Bill, others: Bill[], rerender: () => void): HTMLElement {
   const twinNote = h('div', { 'aria-live': 'polite' });
   const changed = () => {
     const twin = b.supplier && b.date && b.total ? duplicateOf(b, others) : null;
@@ -89,7 +88,7 @@ function billForm(b: Bill, others: Bill[], rerender: () => void): HTMLElement {
     line ? h('label', null, 'Line in the tracker', line) : null));
 }
 
-function missing(b: Bill): string | null {
+export function missing(b: Bill): string | null {
   if (!b.supplier) return 'Type the supplier’s name first.';
   if (!b.date) return 'Choose the date first.';
   if (!b.total || Money.of(b.total).isZero()) return 'Type the total first.';
@@ -97,52 +96,13 @@ function missing(b: Bill): string | null {
 }
 
 /** Keeps new or changed bills, looks for their payments, and says what happened. */
-async function keep(bills: Bill[], from: string | null): Promise<void> {
+export async function keep(bills: Bill[], from: string | null): Promise<void> {
   for (const b of bills) if (!app.state.bills.includes(b)) app.state.bills.push(b);
   const matched = matchBills(app.state.bills, allPayments(app.state.datasets)).filter((b) => bills.includes(b)).length;
   await save();
   const what = bills.length === 1 ? `${bills[0]!.supplier}, ${money(bills[0]!.total, bills[0]!.currency)}` : `${bills.length} bills and receipts`;
   await addLog({ kind: from ? 'import' : 'edit', summary: `Kept ${what}${from ? ` from ${from}` : ''}` });
   toast(`Kept ${what}.${matched ? ` ${matched === 1 && bills.length === 1 ? 'Its payment was' : `${plural(matched, 'payment')} were`} found in your statements.` : ''}`);
-}
-
-// ---------- checking what Claude read (shown on "Import a file") ----------
-
-export function checkBills(d: BillDraft, rerender: () => void): HTMLElement {
-  const r = d.readBy;
-  const cost = r ? costText(r.model, r.inputTokens, r.outputTokens) : null;
-  const done = () => {
-    if (d.picture) URL.revokeObjectURL(d.picture);
-    billQueue.splice(billQueue.indexOf(d), 1);
-  };
-  const others = queue.length + billQueue.length - 1 + claudeQueue.length;
-  const one = d.bills.length === 1;
-  return page(d.readHere?.typed ? 'Type it in' : one ? `Check the ${word(d.bills[0]!)}` : `Check ${d.bills.length} bills and receipts`, null,
-    h('div', { class: 'card' },
-      h('h2', null, d.fileName),
-      r ? note(`Read by ${readerLabel(r.model)}${cost ? ` (${cost})` : ''}. Compare with the original before keeping it: ${readerName(r.model)} can misread a figure.`, 'warn') : null,
-      d.readHere ? note(d.readHere.typed ? 'Copy what the document says into the boxes below.' : 'Filled in from the text of the PDF, here in your browser. Compare each box with the original, and correct what is wrong.', d.readHere.typed ? undefined : 'warn') : null,
-      r?.notes ? note(`${readerName(r.model)}’s note: ${r.notes}`) : null,
-      d.picture ? d.fileName.toLowerCase().endsWith('.pdf')
-        ? h('div', { class: 'bill-page', tabindex: '0' }, h('img', { src: d.picture, alt: `First page of ${d.fileName}` }))
-        : h('img', { class: 'bill-picture', src: d.picture, alt: `The photo ${d.fileName}` }) : null),
-    ...d.bills.map((b, i) => h('div', { class: 'card' },
-      one ? null : h('h2', null, `${i + 1} of ${d.bills.length}`),
-      billForm(b, [...app.state.bills, ...d.bills.slice(0, i)], rerender),
-      one ? null : h('div', { class: 'actions fill-actions' }, h('button', { class: 'button small ghost', onclick: () => { d.bills.splice(i, 1); rerender(); } }, 'Leave this one out')))),
-    h('div', { class: 'actions' },
-      h('button', {
-        class: 'button primary',
-        onclick: async () => {
-          const problem = d.bills.map(missing).find(Boolean);
-          if (problem) { toast(problem, 'error'); return; }
-          await keep(d.bills, d.fileName);
-          done();
-          if (queue.length || billQueue.length || claudeQueue.length) rerender(); else location.hash = '#/bills';
-        },
-      }, one ? `Keep this ${word(d.bills[0]!)}` : `Keep these ${d.bills.length}`),
-      h('button', { class: 'button', onclick: () => { done(); rerender(); } }, 'Cancel'),
-      others > 0 ? h('span', { class: 'muted' }, `Then ${plural(others, 'more file')}.`) : null));
 }
 
 // ---------- one bill: typing it in, or changing it ----------
@@ -217,7 +177,7 @@ let part = PART;
 function paymentCell(b: Bill, status: BillStatus, payments: Payments, taken: Set<string>, rerender: () => void): HTMLElement {
   const found = paymentFor(b, payments);
   const options = candidates(b, payments, taken).slice(0, 12);
-  const best = !b.paid && options[0]?.exact ? options[0].payment : null;
+  const best = !app.published && !b.paid && options[0]?.exact ? options[0].payment : null;
   const describe = (p: Payment) => `${day(p.row.date)}, ${p.row.description || 'no description'}, ${money(p.row.amount, p.file.currency)}`;
   const set = async (v: string) => {
     delete b.paid;
@@ -243,26 +203,26 @@ function paymentCell(b: Bill, status: BillStatus, payments: Payments, taken: Set
 }
 
 export function billsScreen(rerender: () => void, param = ''): HTMLElement {
-  if (param) return editScreen(param, rerender);
+  if (param && !(app.published && param === 'new')) return editScreen(param, rerender);
   typed = null;
   const bills = app.state.bills;
   const payments = allPayments(app.state.datasets);
   if (matchBills(bills, payments).length) void save();
 
-  const actions = [
-    h('a', { class: 'button small primary', href: '#/imports' }, 'Add from a file'),
-    h('a', { class: 'button small', href: '#/bills/new' }, 'Type one in')];
+  const actions = app.published ? null : [
+    canImport ? h('a', { class: 'button small primary', href: '#/imports' }, 'Add from a file') : null,
+    h('a', { class: `button small ${canImport ? '' : 'primary'}`, href: '#/bills/new' }, 'Type one in')];
   const unproved = withoutBill(bills, payments);
   const unprovedCard = unproved.length ? card('Payments without a bill or receipt',
     h('p', null, `${plural(unproved.length, 'payment')} in your statements ${unproved.length === 1 ? 'has' : 'have'} no bill or receipt here. Salaries and bank fees usually have none; for the rest, the document is your proof of the cost.`),
     h('div', { class: 'table-wrap' }, h('table', null,
       h('thead', null, h('tr', null, h('th', null, 'Date'), h('th', null, 'Payment'), h('th', null, 'Statement'), h('th', { class: 'num' }, 'Amount'))),
       h('tbody', null, unproved.slice(0, allUnproved ? 2000 : 8).map((p) => h('tr', null, h('td', null, day(p.row.date)), h('td', null, p.row.description || 'No description'), h('td', null, p.file.name), h('td', { class: 'num' }, money(p.row.amount, p.file.currency))))))),
-    unproved.length > 8 ? h('div', { class: 'actions fill-actions' }, h('button', { class: 'button small', onclick: () => { allUnproved = !allUnproved; rerender(); } }, allUnproved ? 'Show fewer' : `Show all ${unproved.length}`)) : null) : null;
+    unproved.length > 8 ? h('div', { class: 'actions fill-actions', 'data-keep': '' }, h('button', { class: 'button small', onclick: () => { allUnproved = !allUnproved; rerender(); } }, allUnproved ? 'Show fewer' : `Show all ${unproved.length}`)) : null) : null;
 
   if (!bills.length) {
     return page('Bills & receipts', actions,
-      emptyState('No bill or receipt yet', 'Drop a PDF or a photo on Import a file: it is read, and Financials looks for the bank payment behind it.', { label: 'Import a file', href: '#/imports' }),
+      emptyState('No bill or receipt yet', words.noBills, words.emptyAction),
       unprovedCard);
   }
 
@@ -297,13 +257,13 @@ export function billsScreen(rerender: () => void, param = ''): HTMLElement {
       shown.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'fill-table bill-table' },
         h('thead', null, h('tr', null, h('th', null, 'From'), h('th', { class: 'num' }, 'Total'), withLines ? h('th', null, 'Line in the tracker') : null, h('th', null, 'Payment'))),
         h('tbody', null, shown.slice(0, part).map(({ bill: b, status }) => h('tr', null,
-          h('td', null, h('a', { class: 'strong', href: `#/bills/${encodeURIComponent(b.id)}`, title: 'Open to change or delete' }, b.supplier),
+          h('td', null, h('a', { class: 'strong', href: `#/bills/${encodeURIComponent(b.id)}`, title: app.published ? 'Open' : 'Open to change or delete' }, b.supplier),
             h('span', { class: 'pay-sub' }, [day(b.date), word(b) + (b.number ? ` ${b.number}` : '')].join(', ')),
             b.what ? h('span', { class: 'pay-sub' }, b.what) : null),
           h('td', { class: 'num' }, money(b.total, b.currency), b.gst ? h('span', { class: 'pay-sub' }, `GST ${money(b.gst, b.currency)}`) : null),
           withLines ? h('td', null, lineSelect(b.line, `Line for ${b.supplier}, ${day(b.date)}`, (v) => { setLine(b, v, paymentFor(b, payments)); void save().then(rerender); })) : null,
           h('td', null, paymentCell(b, status, payments, taken, rerender))))))) : h('p', { class: 'muted' }, 'Nothing here.'),
-      shown.length > part ? h('div', { class: 'actions fill-actions' }, h('button', { class: 'button small', onclick: () => { part += PART; rerender(); } }, `Show ${Math.min(PART, shown.length - part)} more`), h('span', { class: 'muted' }, `${part} of ${shown.length} shown, newest first`)) : null,
-      note('Bills and receipts do not add amounts to the Monthly tracker: the bank payment does, so nothing is counted twice. Something paid in cash or with a personal card is in no statement, so type it in the tracker yourself if it is a company cost.')),
+      shown.length > part ? h('div', { class: 'actions fill-actions', 'data-keep': '' }, h('button', { class: 'button small', onclick: () => { part += PART; rerender(); } }, `Show ${Math.min(PART, shown.length - part)} more`), h('span', { class: 'muted' }, `${part} of ${shown.length} shown, newest first`)) : null,
+      note('Bills and receipts do not add amounts to the Monthly tracker: the bank payment does, so nothing is counted twice. Something paid in cash or with a personal card is in no statement, so it goes in the tracker by hand if it is a company cost.')),
     unprovedCard);
 }

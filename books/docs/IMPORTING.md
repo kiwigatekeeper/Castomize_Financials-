@@ -1,5 +1,7 @@
 # Importing workbooks
 
+> Since 0.17.0 this is done in the copy that runs inside Claude (`npm run build:claude`), not on the site. The OpenRouter connection and the API key of section 5 are not part of any build.
+
 Drop files on **Financials → Import a file** (or on **Data & settings**). The two Castomize workbooks below are recognised by their sheet names and imported straight away. Any other Excel (.xlsx), CSV or PDF file goes through the check described in sections 3 and 4.
 
 ## 1. Financial statements

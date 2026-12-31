@@ -6,6 +6,7 @@ import { app, persist } from '../app';
 import { card, emptyState, kpi, moneyCell, note, page, plainFigure } from '../components';
 import { h, toast } from '../dom';
 import { askText, confirmBox } from '../host';
+import { words } from '../words';
 
 const REVENUE_TYPES: RevenueType[] = ['Commercial', 'Grant', 'Other'];
 
@@ -97,7 +98,7 @@ function ruleControls(line: PackLine, rerender: () => void): HTMLElement[] {
 
 export function outlookScreen(rerender: () => void): HTMLElement {
   const pack = app.state.pack;
-  if (!pack) return page('Outlook', null, emptyState('No projections loaded', 'Import the YTD / projections workbook.', { label: 'Load spreadsheets', href: '#/data' }));
+  if (!pack) return page('Outlook', null, emptyState('No projections yet', words.empty, words.emptyAction));
   const d = app.state.settings.tableDecimals;
   let o;
   try {

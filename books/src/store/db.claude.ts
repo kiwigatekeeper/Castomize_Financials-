@@ -237,3 +237,8 @@ export async function restoreBackup(backup: Backup): Promise<void> {
 export async function wipeEverything(): Promise<void> {
   await replaceAll(emptyState(), [], []);
 }
+
+// Inside Claude, no figures come with the page: they are always the person's own.
+export function showPublished(_figures: Backup): void { /* never used */ }
+export const hasOwnFigures = async (): Promise<boolean> => false;
+export const exportOwnFigures = exportBackup;

@@ -1,18 +1,15 @@
 import type { ColumnRole, Dataset, TableDataset, TransactionsDataset } from '../../domain/datasets';
 import { Money } from '../../domain/money';
 import { cellText, readTable, readTransactions, type Grid } from '../../import/any';
-import { byCategory, monthly, NO_CATEGORY, totals } from '../../reporting/datasets';
-import { CURRENCIES, fmtMoney, inCurrency } from '../../reporting/format';
-import { monthLabel } from '../../reporting/management';
+import { CURRENCIES } from '../../reporting/format';
 import { app, companyName, persist } from '../app';
-import { card, chart, emptyState, kpi, note, page, palette, toNumber } from '../components';
-import { fmtMetric } from './metric';
-import { clear, h, toast } from '../dom';
+import { card, emptyState, kpi, note, page } from '../components';
+import { h, toast } from '../dom';
 import { confirmBox } from '../host';
 import {
   billQueue, claudeQueue, commit, placeDraftOf, placeQueue, queue, reguess, sendToClaude, takeFiles, timesIn, worthPlacing, type ClaudeJob, type Pending, type PlaceDraft,
 } from '../importing';
-import { checkBills } from './bills';
+import { checkBills } from './check-bills';
 import { CLAUDE_TYPES, usageText } from '../../import/claude';
 import { readPdfHere, typeItIn } from '../reading-here';
 import { claudeSettings, maskKey } from '../../store/claude-settings';
@@ -22,6 +19,7 @@ import { words } from '../words';
 import { fillProblem } from '../../reporting/fill';
 import { fillCard, fillScreen, matchWhenOpened } from './fill';
 import { placeScreen } from './place';
+import { dateText, describe, money, plural, short, tableView, transactionsView } from './document';
 
 /**
  * "Import a file": bring in any Excel, CSV or PDF file, read here in the browser,
@@ -33,13 +31,6 @@ const ROLE_LABELS: [ColumnRole, string][] = [
   ['ignore', 'Not used'], ['date', 'Date'], ['description', 'Description'], ['amount', 'Amount (+ in, − out)'],
   ['in', 'Money in'], ['out', 'Money out'], ['balance', 'Balance'], ['category', 'Category'], ['sign', 'DR / CR marker'],
 ];
-
-const dateText = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '–');
-/** An amount with cents, in the file's own currency. */
-const money = (m: Money | null, currency?: string) => h('span', { class: m?.isNegative() ? 'neg' : '' }, m ? inCurrency(fmtMoney(m, { decimals: 2 }), currency) : '–');
-/** A short amount for tiles: S$193.6k, or S$45 when small. */
-const short = (m: Money, currency?: string) => fmtMetric({ unit: 'money', currency }, m.amount, true);
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function dropZone(rerender: () => void): HTMLElement {
   const take = async (files: FileList) => {
@@ -350,14 +341,6 @@ function claudeScreen(job: ClaudeJob, rerender: () => void): HTMLElement {
 
 // ---------- the list of imported files ----------
 
-function describe(d: Dataset): string {
-  if (d.kind === 'transactions') {
-    const t = totals(d);
-    return `${plural(d.rows.length, 'line')}, ${dateText(t.first)} to ${dateText(t.last)}${d.currency && d.currency !== 'SGD' ? `, in ${d.currency}` : ''}`;
-  }
-  return `${d.lines.length} lines over ${d.periods.length} periods (${d.periods.map((p) => p.label).slice(0, 4).join(', ')}${d.periods.length > 4 ? '…' : ''})`;
-}
-
 async function remove(d: Dataset): Promise<void> {
   if (!(await confirmBox(`Delete the imported file “${d.name}”? The original file on your computer is not touched.`))) return;
   app.state.datasets = app.state.datasets.filter((x) => x.id !== d.id);
@@ -397,71 +380,6 @@ function overview(rerender: () => void): HTMLElement {
 }
 
 // ---------- one imported file ----------
-
-let showAll = false;
-
-function transactionsView(d: TransactionsDataset, rerender: () => void): HTMLElement[] {
-  const t = totals(d);
-  const ms = monthly(d);
-  const cur = d.currency;
-  const cats = byCategory(d);
-  const hasCats = cats.some((c) => c.category !== NO_CATEGORY);
-  const pal = palette();
-  const filter = h('input', { type: 'search', class: 'filter-input', placeholder: 'Filter lines: type a word or an amount', 'aria-label': 'Filter lines' });
-  const body = h('tbody');
-  const newestFirst = [...d.rows].reverse();
-  const fill = () => {
-    const q = filter.value.trim().toLowerCase();
-    const rows = q ? newestFirst.filter((r) => `${r.description} ${r.category ?? ''} ${r.amount} ${dateText(r.date)}`.toLowerCase().includes(q)) : newestFirst;
-    clear(body);
-    body.append(...rows.slice(0, showAll || q ? 2000 : 100).map((r) => h('tr', null,
-      h('td', null, dateText(r.date)), h('td', null, r.description), hasCats ? h('td', null, r.category ?? '') : null,
-      h('td', { class: 'num' }, money(Money.of(r.amount), cur)), h('td', { class: 'num' }, money(r.balance ? Money.of(r.balance) : null, cur)))));
-  };
-  filter.addEventListener('input', fill);
-  fill();
-  return [
-    h('div', { class: 'kpis' },
-      kpi('Money in', short(t.moneyIn, cur), `${dateText(t.first)} to ${dateText(t.last)}`),
-      kpi('Money out', short(t.moneyOut, cur), plural(d.rows.length, 'line')),
-      kpi('Net', short(t.net, cur), 'money in minus money out', t.net.isNegative() ? 'bad' : 'good'),
-      t.latestBalance ? kpi('Latest balance', short(t.latestBalance, cur), 'as written in the file') : kpi('Months', String(ms.length), 'with at least one line')),
-    card('Month by month',
-      chart({
-        type: 'bar',
-        data: {
-          labels: ms.map((m) => monthLabel(m.month)),
-          datasets: [
-            { label: 'Money in', data: ms.map((m) => toNumber(m.moneyIn)), backgroundColor: pal[4] },
-            { label: 'Money out', data: ms.map((m) => toNumber(m.moneyOut)), backgroundColor: pal[3] },
-          ],
-        },
-        options: { plugins: { legend: { position: 'bottom' } }, scales: { x: { stacked: true }, y: { stacked: true } } },
-      }, 260),
-      h('div', { class: 'table-wrap' }, h('table', null,
-        h('thead', null, h('tr', null, h('th', null, 'Month'), h('th', { class: 'num' }, 'Money in'), h('th', { class: 'num' }, 'Money out'), h('th', { class: 'num' }, 'Net'), h('th', { class: 'num' }, 'Balance at month end'))),
-        h('tbody', null, ms.map((m) => h('tr', null, h('td', null, monthLabel(m.month)), h('td', { class: 'num' }, money(m.moneyIn, cur)), h('td', { class: 'num' }, money(m.moneyOut, cur)), h('td', { class: 'num' }, money(m.net, cur)), h('td', { class: 'num' }, money(m.closing, cur)))))))),
-    hasCats ? card('By category',
-      h('div', { class: 'table-wrap' }, h('table', null,
-        h('thead', null, h('tr', null, h('th', null, 'Category'), h('th', { class: 'num' }, 'Lines'), h('th', { class: 'num' }, 'Money in'), h('th', { class: 'num' }, 'Money out'), h('th', { class: 'num' }, 'Net'))),
-        h('tbody', null, cats.map((c) => h('tr', null, h('td', null, c.category), h('td', { class: 'num' }, String(c.count)), h('td', { class: 'num' }, money(c.moneyIn, cur)), h('td', { class: 'num' }, money(c.moneyOut, cur)), h('td', { class: 'num' }, money(c.net, cur)))))))) : null,
-    card('Every line',
-      h('div', { class: 'toolbar' }, filter,
-        d.rows.length > 100 ? h('button', { class: 'button small', onclick: () => { showAll = !showAll; rerender(); } }, showAll ? 'Show the latest 100' : `Show all ${d.rows.length}`) : null),
-      h('div', { class: 'table-wrap' }, h('table', null,
-        h('thead', null, h('tr', null, h('th', null, 'Date'), h('th', null, 'Description'), hasCats ? h('th', null, 'Category') : null, h('th', { class: 'num' }, 'Amount'), h('th', { class: 'num' }, 'Balance'))),
-        body))),
-  ].filter((x): x is HTMLElement => x !== null);
-}
-
-function tableView(d: TableDataset): HTMLElement[] {
-  return [card(null,
-    h('div', { class: 'table-wrap' }, h('table', { class: 'statement' },
-      h('thead', null, h('tr', null, h('th', null, 'Line'), d.periods.map((p) => h('th', { class: 'num' }, p.label)))),
-      h('tbody', null, d.lines.map((l) => h('tr', null, h('td', null, l.label),
-        d.periods.map((p) => h('td', { class: 'num' }, money(l.values[p.key] != null ? Money.of(l.values[p.key]!) : null, d.currency)))))))),
-    note('Search any of these lines with the search bar to see it over time, or add it to My statements.'))];
-}
 
 function placeCard(d: TableDataset): HTMLElement {
   return card('Put these figures in your sections',

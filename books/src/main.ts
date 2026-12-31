@@ -1,5 +1,6 @@
 import './ui/styles.css';
-import { app, boot } from './ui/app';
+import { CannotLoad, findPublished, openRemembered } from './store/published';
+import { app, boot, readOnly } from './ui/app';
 import { destroyCharts, lockEdits, resizeCharts } from './ui/components';
 import { h, toast } from './ui/dom';
 import { loadFonts } from './ui/fonts';
@@ -15,12 +16,11 @@ import { pipelineScreen } from './ui/screens/pipeline';
 import { reportScreen } from './ui/screens/report';
 import { metricScreen } from './ui/screens/metric';
 import { customScreen } from './ui/screens/custom';
-import { importsScreen } from './ui/screens/imports';
+import { canImport, importsScreen, tidyUp } from './ui/importing-parts';
+import { askPassword } from './ui/lock-screen';
 import { billsScreen } from './ui/screens/bills';
 import { MENU_ORDER, mountShell } from './ui/shell';
 import { statementsScreen } from './ui/screens/statements';
-import { connectingPage } from './ui/free-ai-card';
-import { comingBack, onFreeAiChange } from './store/free-ai';
 import { ytdScreen } from './ui/screens/ytd';
 
 const ROUTES: { path: string; label: string; screen: (rerender: () => void, param: string) => HTMLElement | Promise<HTMLElement> }[] = [
@@ -33,7 +33,7 @@ const ROUTES: { path: string; label: string; screen: (rerender: () => void, para
   { path: 'pipeline', label: 'Pipeline', screen: pipelineScreen },
   { path: 'ledger', label: 'Ledger', screen: ledgerScreen },
   { path: 'health', label: 'Health', screen: () => healthScreen() },
-  { path: 'imports', label: 'Import a file', screen: importsScreen },
+  { path: 'imports', label: canImport ? 'Import a file' : 'Document', screen: importsScreen },
   { path: 'bills', label: 'Bills & receipts', screen: billsScreen },
   { path: 'data', label: 'Data', screen: dataScreen },
   { path: 'report', label: 'Export PDF', screen: reportScreen },
@@ -42,6 +42,9 @@ const ROUTES: { path: string; label: string; screen: (rerender: () => void, para
 
 /** Pages that are never locked by the Edit switch: they hold settings, not figures. */
 const ALWAYS_OPEN = new Set(['data', 'report', 'metric', 'custom', 'imports', 'bills']);
+
+/** With published figures: pages whose buttons and boxes only change what is shown. */
+const STILL_OPEN = new Set(['data', 'report', 'metric', 'custom', 'imports']);
 
 const root = document.getElementById('app')!;
 
@@ -84,7 +87,8 @@ async function render(): Promise<void> {
     content = h('section', { class: 'page' }, h('h1', null, 'Something went wrong'), h('p', { class: 'pre' }, (e as Error).message));
   }
   if (ticket !== rendering) return; // a newer click already took over
-  if (!app.editing && !ALWAYS_OPEN.has(path)) lockEdits(content);
+  // Published figures are for reading: the bills page, normally always open, is locked too.
+  if (app.published ? !STILL_OPEN.has(path) : !app.editing && !ALWAYS_OPEN.has(path)) lockEdits(content);
 
   // Moving to another section: the menu highlight slides, and the page arrives from
   // the side its section sits on (right = further along the menu).
@@ -136,20 +140,27 @@ window.addEventListener('beforeunload', (e) => {
   if (app.dirty) { e.preventDefault(); e.returnValue = ''; }
 });
 
+/** Figures published with the site come first, once the password is given. Without any, the page shows this browser's own. */
+async function openFigures(fonts: Promise<unknown>): Promise<void> {
+  const published = await findPublished();
+  if (!published) return;
+  const remembered = await openRemembered(published);
+  if (!remembered) await fonts;
+  readOnly(remembered ?? await askPassword(root, published));
+}
+
 const unsavedPack = () => (app.dirty && app.state?.pack ? JSON.stringify(app.state.pack) : undefined);
 start((kept) => {
-  // OpenRouter sends the person back here with a code in the address.
-  if (comingBack()) { void connectingPage(root); return; }
-  // Connected in another tab: the page that waits for it carries on.
-  onFreeAiChange(() => void render());
+  tidyUp();
   if (kept.hash) location.hash = kept.hash;
-  Promise.all([boot(), loadFonts()])
+  const fonts = loadFonts();
+  Promise.all([openFigures(fonts).then(boot), fonts])
     .then(() => {
       app.editing = kept.editing === true;
       if (kept.pack) { app.state.pack = JSON.parse(kept.pack) as typeof app.state.pack; app.dirty = true; }
       return render();
     })
-    .catch((e) => { root.replaceChildren(h('div', { class: 'boot' }, h('p', null, words.openFailed((e as Error).message)))); });
+    .catch((e) => { root.replaceChildren(h('div', { class: 'boot' }, h('p', null, e instanceof CannotLoad ? e.message : words.openFailed((e as Error).message)))); });
 }, () => ({ hash: location.hash, editing: app.editing, pack: unsavedPack() }));
 // The saved figures were replaced from outside this page: show them.
 window.addEventListener('financials:reopen', () => void boot().then(() => { app.dirty = false; return render(); }));

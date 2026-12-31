@@ -26,7 +26,7 @@ export function claudeVariant(): Plugin[] {
         .replace('<!doctype html>', '<!DOCTYPE html>')
         .replace('<title>Financials</title>', `<title>Financials</title>\n    <meta name="claude:search" content="${SEARCH}" />`)
         .replace(/\s*<link rel="icon"[^>]*>/, '')
-        .replace('This app needs JavaScript. Your numbers stay in this browser.', 'This app needs JavaScript.');
+        ;
     },
   };
   return [swap];

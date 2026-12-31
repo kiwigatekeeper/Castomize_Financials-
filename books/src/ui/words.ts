@@ -4,13 +4,20 @@
  */
 export const words = {
   badge: 'Only on this computer',
-  badgeTitle: 'Your figures are stored only in this browser. A document is sent to an AI only when you press a button that says so.',
+  badgeTitle: 'These figures are stored only in this browser.',
   footer: 'Financials keeps your figures in this browser only. Download a backup in Financials, Data & settings.',
-  welcome: 'Bring in any financial document: a P&L, a balance sheet, a bank statement, an annual report, an investor deck. Spreadsheets and bank PDFs are read right here in your browser. You check every figure before it is saved.',
+  welcomeTitle: 'No figures here yet',
+  welcome: 'They appear once they are published with the site. If you prepare them, start by creating the password that protects them.',
+  welcomeAction: { label: 'Create the password', href: '#/data' },
+  /** Said by a section with nothing in it. */
+  empty: 'This section fills in when a document with these figures is added.',
+  emptyAction: undefined as { label: string; href: string } | undefined,
+  noBills: 'They appear here once they are added, with the bank payment behind each of them.',
+  onlyYears: 'This year’s run rate, burn and runway appear once this year’s figures are added: a P&L for the year so far, or a bank statement.',
   drop: 'Financial statements and the YTD / projections workbook are read inside this browser and never uploaded. Any other file goes to Import a file.',
   backup: 'Your financials live only in this browser. Download a backup regularly and keep it somewhere safe and private (it contains all your figures).',
   restore: 'Restoring replaces everything in this browser with the backup.',
-  erase: 'Erase every figure, journal and setting from this browser, and forget the OpenRouter connection and the Claude API key. Download a backup first.',
+  erase: 'Erase every figure, journal and setting from this browser. Download a backup first.',
   eraseAsk: 'This erases everything stored in this browser.',
   reportButton: 'Download PDF',
   reportNote: 'Download PDF opens your browser’s print window. Choose “Save as PDF” as the destination. Statements print upright; wide tables print sideways.',

@@ -1,44 +1,52 @@
 import { setNegativeStyle } from '../../reporting/format';
-import { addLog, exportBackup, isBackup, loadLog, restoreBackup, wipeEverything } from '../../store/db';
+import { addLog, exportBackup, exportOwnFigures, hasOwnFigures, isBackup, loadLog, restoreBackup, wipeEverything, type Backup } from '../../store/db';
+import { forgetDevice } from '../../store/published';
 import { app, boot, persist } from '../app';
 import { card, page } from '../components';
 import { h, toast } from '../dom';
 import { confirmBox, confirmTyped, saveFile } from '../host';
+import { canImport, forgetReaders, importCard, readerCards } from '../importing-parts';
+import { shareCard } from '../share-card';
+import { longDay } from '../shell';
 import { words } from '../words';
-import { takeFiles } from '../importing';
-import { claudeKeyCard } from '../claude-key';
-import { freeAiCard } from '../free-ai-card';
-import { forgetClaudeKey } from '../../store/claude-settings';
-import { forgetFreeAi } from '../../store/free-ai';
+import { describe } from './document';
 
-/** The two workbooks are imported straight away; any other file goes to "Import a file" to be checked. */
-async function importFiles(files: FileList | File[], rerender: () => void): Promise<void> {
-  if (await takeFiles(files)) location.hash = '#/imports';
-  else rerender();
+const saveBackup = (backup: Backup, name = 'financials-backup') => saveFile(`${name}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2));
+
+/** The documents the figures were read from. */
+function documentsCard(): HTMLElement | null {
+  const all = app.state.datasets;
+  if (!all.length) return null;
+  return card('Documents behind these figures',
+    h('ul', { class: 'file-list' }, all.map((d) => h('li', null,
+      h('div', { class: 'file-main' },
+        h('a', { class: 'file-name', href: `#/imports/${encodeURIComponent(d.id)}` }, d.name),
+        h('span', { class: 'muted' }, describe(d))),
+      h('div', { class: 'actions' }, h('a', { class: 'button small', href: `#/imports/${encodeURIComponent(d.id)}` }, 'Open'))))));
 }
 
-export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
-  const input = h('input', {
-    type: 'file', accept: '.xlsx,.xlsm,.csv,.txt,.tsv,.pdf,.pptx,.docx,.png,.jpg,.jpeg,.webp,.gif', multiple: true, class: 'visually-hidden', id: 'file-input',
-    onchange: (e: Event) => { const t = e.target as HTMLInputElement; if (t.files) void importFiles(t.files, rerender); },
-  });
-  const drop = h('label', { class: 'drop', for: 'file-input' },
-    h('strong', null, 'Drop your files here, or click to choose'),
-    h('span', null, words.drop),
-    input);
-  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
-  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => {
-    e.preventDefault();
-    drop.classList.remove('over');
-    if (e.dataTransfer?.files) void importFiles(e.dataTransfer.files, rerender);
-  });
+/** With published figures: what they are, where they come from, and this device. */
+async function publishedScreen(rerender: () => void, param: string): Promise<HTMLElement> {
+  if (param === 'new-password') return page('New password', h('a', { class: 'button small', href: '#/data' }, 'Data & settings'), shareCard(rerender, true));
+  const log = await loadLog();
+  return page('Data & settings', null,
+    card('About these figures',
+      h('p', null, `Updated on ${longDay(app.published!)}. They are for reading: you can search them, open the detail behind each one, and export a PDF.`),
+      h('div', { class: 'actions' },
+        h('a', { class: 'button primary', href: '#/report' }, 'Export PDF'),
+        h('button', { class: 'button', onclick: async () => saveBackup(await exportBackup()) }, 'Download backup'))),
+    documentsCard(),
+    log.length ? card('Updates', h('ol', { class: 'history' }, log.slice(0, 60).map((e) => h('li', null, h('time', null, longDay(e.at)), h('span', null, e.summary))))) : null,
+    card('This device',
+      h('p', null, 'If you chose to stay signed in, sign out before someone else uses this device. The password is then asked again.'),
+      h('div', { class: 'actions' }, h('button', { class: 'button', onclick: async () => { await forgetDevice(); location.hash = '#/home'; location.reload(); } }, 'Sign out'))),
+    await hasOwnFigures() ? card('Older figures in this browser',
+      h('p', null, 'This browser still holds figures saved here before the published ones. They are not shown any more, and nothing in them was changed.'),
+      h('div', { class: 'actions' }, h('button', { class: 'button', onclick: async () => saveBackup(await exportOwnFigures(), 'financials-older-figures') }, 'Download them'))) : null);
+}
 
-  const loaded = [
-    app.state.historical && `Financial statements: ${app.state.historical.sourceName} (${app.state.historical.periods.length} periods)`,
-    app.state.pack && `Management pack: ${app.state.pack.sourceName} (${app.state.pack.lines.length} lines, ${app.state.pack.pipeline.deals.length} deals)`,
-  ].filter(Boolean) as string[];
-  const importWarnings = [...(app.state.historical?.warnings ?? []), ...(app.state.pack?.warnings ?? [])];
+export async function dataScreen(rerender: () => void, param = ''): Promise<HTMLElement> {
+  if (app.published) return publishedScreen(rerender, param);
 
   const s = app.state.settings;
   const settings = card('Settings',
@@ -131,23 +139,18 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
       }, 'Undo') : null))));
 
   return page('Data & settings', null,
-    card('Import spreadsheets', drop,
-      loaded.length ? h('ul', { class: 'loaded' }, loaded.map((l) => h('li', null, '✓ ', l))) : h('p', { class: 'muted' }, 'Nothing loaded yet.'),
-      importWarnings.length ? h('details', null, h('summary', null, `${importWarnings.length} import notes`), h('ul', null, importWarnings.map((w) => h('li', null, w)))) : null),
+    canImport ? importCard(rerender) : shareCard(rerender),
     card('Backup',
       h('p', null, words.backup),
       h('div', { class: 'actions' },
         h('button', {
           class: 'button primary',
-          onclick: async () => {
-            const backup = await exportBackup();
-            await saveFile(`financials-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2));
-          },
+          onclick: async () => saveBackup(await exportBackup()),
         }, 'Download backup'),
         h('label', { class: 'button', for: 'backup-input' }, 'Restore from backup…', backupInput))),
     settings,
-    freeAiCard(rerender),
-    claudeKeyCard(rerender),
+    ...readerCards(rerender),
+    canImport ? null : documentsCard(),
     history,
     card('Danger zone',
       h('p', null, words.erase),
@@ -156,8 +159,7 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
         onclick: async () => {
           if (!(await confirmTyped(words.eraseAsk, 'DELETE'))) return;
           await wipeEverything();
-          forgetClaudeKey();
-          forgetFreeAi();
+          forgetReaders();
           await boot();
           toast('Everything erased');
           rerender();

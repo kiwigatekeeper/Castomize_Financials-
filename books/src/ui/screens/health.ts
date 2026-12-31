@@ -8,6 +8,7 @@ import { app } from '../app';
 import { card, emptyState, levelIcon, page } from '../components';
 import { h } from '../dom';
 import { balanceLinesFor } from './ledger';
+import { words } from '../words';
 
 async function ledgerChecks(): Promise<Check[]> {
   const out: Check[] = [];
@@ -47,7 +48,7 @@ async function ledgerChecks(): Promise<Check[]> {
 export function healthScreen(): HTMLElement {
   const { historical, pack } = app.state;
   if (!historical && !pack && !app.journals.length) {
-    return page('Health check', null, emptyState('Nothing to check yet', 'Load your spreadsheets and the app will test every total it can.', { label: 'Load spreadsheets', href: '#/data' }));
+    return page('Health check', null, emptyState('Nothing to check yet', words.empty, words.emptyAction));
   }
   const checks: Check[] = [
     ...(historical ? historicalChecks(historical) : []),

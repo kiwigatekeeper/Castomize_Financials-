@@ -1,18 +1,18 @@
 # 📒 Financials
 
-**Your company's financials and investor numbers, on a website that keeps your figures in your own browser.**
+**Your company's financials and investor numbers, on a website that only people with the password can read.**
 
-Financials reads your Excel workbooks (financial statements, year-to-date figures, projections, monthly tracker, pipeline). It adds every total up again itself, and tells you where the numbers disagree. You can change any assumption and see the effect at once. It also starts a proper double-entry ledger from your last balance sheet.
+Documents (financial statements, bank statements, investor decks, workbooks) are given to Claude in a chat. Claude reads them, shows the figures for approval, and publishes them here, locked. Colleagues and investors open the site, type the password, and read, search and export. Every total is added up again by the app, which says where the numbers disagree.
 
 ---
 
-## 🔒 Three privacy rules, built in
+## 🔒 How the figures are protected
 
-1. **GitHub only ever gets the code.** Spreadsheets, backups and anything in `private/` are ignored by Git. A check on GitHub also refuses any push that contains one.
-2. **Your figures live only in your browser** (IndexedDB, on this computer). They are never uploaded.
-3. **Most documents are read in your browser.** The built site can reach itself (to load its PDF reader, in `pdf/`) and two other addresses, OpenRouter and the Claude API; its security policy blocks every other request. Neither is used until you connect it and press a button that says so (*Read it with Gemma 4*, *Read it with Claude*). Then that one document is sent to be read, with your company's name. To match the payments of a statement to your Monthly tracker, those payments and the names of the tracker's lines are sent too. The other figures saved in Financials, your backups and your other files are never sent. Someone opening the site on another computer sees an empty app, not your numbers.
+1. **The repository and the site are public, the figures are not readable.** They are published in one file, `figures.json`, encrypted (AES-256). Without the password it is noise.
+2. **The password is made in your browser** (*Data & settings → Create the password*) and never leaves it. What you hand over is a *setup code*: it can lock figures, not open them.
+3. **The page talks to nobody.** Its security policy blocks every request except to the site itself. Spreadsheets, PDFs and backups are ignored by Git.
 
-> Because data stays in one browser, **use Data → Download backup** regularly, and keep that file somewhere private.
+> Everyone with the password sees everything on the site. To take access away, make a new password (`#/data/new-password`) and publish again. The history of a public repository keeps older locked files, so someone who kept an old password could still open the figures of that time.
 
 ---
 
@@ -25,16 +25,19 @@ npm install      # once: downloads the building blocks
 npm run dev      # starts the app, then open the link it prints (http://localhost:5173)
 ```
 
-Then go to **Data**, drop in your two `.xlsx` files, and explore.
 
 To build the site:
 
 ```bash
-npm run build    # creates dist/index.html and dist/pdf/ (the PDF reader)
+npm run build    # creates dist/index.html, the whole site in one file
 npm run build:claude  # creates dist-claude/, the copy that runs inside Claude (no API key; see docs/CHANGELOG.md, 0.14.0)
 ```
 
-`dist/index.html` is the whole app in one file, about 640 KB. `dist/pdf/` must stay next to it: it is loaded only when a PDF is opened.
+The site is `index.html` with `figures.json` next to it. To publish figures from a backup file:
+
+```bash
+node tools/lock-figures.ts financials-backup.json ../figures.json setup-code.txt   # the setup code only the first time
+```
 
 ---
 
@@ -58,7 +61,7 @@ Before each commit, look at the **Source Control** panel: you should never see `
 
 ### Optional: publish as a website
 
-GitHub Pages is free only for **public** repositories. Publishing is safe because the site holds no data, but your code becomes public. If you want it:
+GitHub Pages is free only for **public** repositories. Publishing is safe because the figures in it are locked, but your code becomes public. If you want it:
 
 1. Make the repository public (Settings → General → Danger Zone).
 2. Settings → Pages → Source: **GitHub Actions**.
@@ -80,16 +83,15 @@ GitHub Pages is free only for **public** repositories. Publishing is safe becaus
 | **Bills & receipts** | What you bought, what is still to pay, the bank payment behind each document, and the payments with no document. |
 | **Ledger** | Double-entry books: opening balances from the last balance sheet, journals, trial balance. |
 | **Health** | Every check the app can run on its own: ✓ passed, i note, ! to check, ✕ problem. |
-| **Data** | Import, backup/restore, settings (negative numbers, decimals, lock date), and the history of every saved version. |
+| **Data & settings** | The documents behind the figures, the updates, a backup, and signing out of this device. Before the first publication: the password, restore and settings. |
 
-**Edits are versioned.** Changes on Outlook, Monthly or Pipeline stay as drafts until you click **Save version**. Every saved version appears in Data → History, and you can restore any of them.
+Published figures are for reading only. Before anything is published, the site shows what this browser has saved, and that can still be edited.
 
-## 🗓️ Each month (5 minutes)
+## 🗓️ Each update
 
-1. **Monthly**: type the month's figures, then set it to **Closed**.
-2. **Pipeline**: update deal stages.
-3. **Health**: read anything marked ! or ✕.
-4. **Data**: download a backup.
+1. Give the documents to Claude in the chat.
+2. Check the figures it shows, and say yes.
+3. Claude publishes them. The label at the top of the site shows the date of the last update.
 
 ---
 
@@ -99,7 +101,8 @@ GitHub Pages is free only for **public** repositories. Publishing is safe becaus
 src/domain/      money (exact decimals), accounts, journals, opening balances, trial balance
 src/import/      the .xlsx reader and the two workbook importers (they find rows by label)
 src/reporting/   statements, YTD, outlook, tracker, pipeline, runway, health checks
-src/store/       local database (IndexedDB) and backups
+src/store/       the lock and the published figures, local database (IndexedDB), backups
+tools/           lock-figures.ts, which writes figures.json
 src/ui/          screens and components
 tests/           unit tests (invented numbers only) + a private test for your own files
 docs/            accounting rules, design decisions, import guide, roadmap

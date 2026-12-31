@@ -7,4 +7,5 @@ export type Checks = [
   Fits<typeof import('../ui/claude-key'), typeof import('../ui/claude-key.claude')>,
   Fits<typeof import('../ui/host'), typeof import('../ui/host.claude')>,
   Fits<typeof import('../ui/words'), typeof import('../ui/words.claude')>,
+  Fits<typeof import('../ui/importing-parts'), typeof import('../ui/importing-parts.claude')>,
 ];

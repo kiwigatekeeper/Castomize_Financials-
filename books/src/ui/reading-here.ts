@@ -6,12 +6,12 @@ import { openPdfFile, PdfError, textOf, type PdfFile } from '../import/pdf-file'
 import { billOf, gridOf, hasText } from '../import/pdf-tables';
 import { lineText, readStatement, toLines, type Piece } from '../import/statement';
 import { CURRENCIES } from '../reporting/format';
-import { usualLine } from '../reporting/bills';
+import { newBill, usualLine } from '../reporting/bills';
 import { checkSums, makeTable, yearEndOf, type PlaceTable } from '../reporting/place';
 import { aboutOf } from '../reporting/recognise';
 import { reader } from '../store/reader';
 import { app, companyName } from './app';
-import { basePending, billQueue, claudeQueue, makePending, newBill, placeQueue, queue, timesIn, worthPlacing, type Pending, type Unread } from './importing';
+import { basePending, billQueue, claudeQueue, makePending, placeQueue, queue, timesIn, worthPlacing, type Pending, type Unread } from './importing';
 
 /**
  * PDFs the site reads by itself, in the browser: bank and card statements, tables

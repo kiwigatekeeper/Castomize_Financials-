@@ -6,6 +6,7 @@ import { balanceSheet, cashFlow, detailLinesFor, incomeStatement, mainPeriods, t
 import { app, persist } from '../app';
 import { card, emptyState, figureInput, note, page } from '../components';
 import { h, toast } from '../dom';
+import { words } from '../words';
 
 export type StatementTab = 'is' | 'bs' | 'cf';
 
@@ -88,7 +89,7 @@ function editableTable(set: HistoricalSet, which: StatementTab, periods: HistPer
 export function statementsScreen(rerender: () => void): HTMLElement {
   const set = app.state.historical;
   if (!set) {
-    return page('Financial statements', null, emptyState('No statements loaded', 'Import the financial statements workbook to see past years here.', { label: 'Load spreadsheets', href: '#/data' }));
+    return page('Financial statements', null, emptyState('No statements yet', words.empty, words.emptyAction));
   }
   const periods = showAll ? set.periods : mainPeriods(set);
   const d = app.state.settings.tableDecimals;
