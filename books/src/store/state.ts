@@ -49,6 +49,8 @@ export interface LogEntry {
   packSnapshot?: ManagementPack;
   /** For edits to the financial statements: the statements as they were just before the change, for Undo. */
   historicalSnapshot?: HistoricalSet;
+  /** For figures put in from a document: everything it touched as it was before, and the imported files it added. */
+  undo?: { historical: HistoricalSet | null; pack: ManagementPack | null; packImported: ManagementPack | null; added: string[] };
 }
 
 export const emptyState = (): SavedState => ({

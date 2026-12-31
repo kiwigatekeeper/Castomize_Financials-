@@ -1,4 +1,5 @@
 import type { Bill } from '../domain/datasets';
+import type { About, What } from '../domain/figures';
 import { Money } from '../domain/money';
 import { cellText, parseAmount, parseDate, type Grid } from './any';
 
@@ -57,9 +58,8 @@ export const TX_COLUMNS = ['Date', 'Description', 'Category', 'Money in', 'Money
 /** The columns a bill or receipt always comes back with. */
 export const BILL_COLUMNS = ['Type', 'Supplier', 'Date', 'Due date', 'Number', 'What for', 'GST', 'Total'];
 
-/** What to give for each kind of document. */
-export const KINDS = `Choose "kind":
-- "transactions" when the document is a list of dated amounts (a bank or card statement, a list of expenses).
+/** What to give for payments, bills and invoices. */
+export const KINDS_PAYMENTS = `- "transactions" when the document is a list of dated amounts (a bank or card statement, a list of expenses).
   "columns" must be exactly ${JSON.stringify(TX_COLUMNS)}.
   Date: YYYY-MM-DD. When the document gives no year for a line, take it from the statement period.
   Money in and Money out: positive numbers, a dot for decimals, no thousands separators, no currency sign. Leave the other one empty.
@@ -72,7 +72,11 @@ export const KINDS = `Choose "kind":
   Supplier: the seller's name as printed. Date and Due date: YYYY-MM-DD, Due date empty when none is given (work it out only from printed terms such as "30 days").
   Number: the invoice or receipt number. What for: what was bought, in a few words.
   Total: the full amount with tax, tips and shipping. GST: the tax included in it, when printed. Plain numbers with a dot for decimals. For a supplier's credit note or refund, a leading minus on both.
-- "sale" when the document is one invoice that the company itself issued to a customer. "columns" as for "transactions", with one row: the invoice date, the customer and what was sold in Description, the total in Money in.
+- "sale" when the document is one invoice that the company itself issued to a customer. "columns" as for "transactions", with one row: the invoice date, the customer and what was sold in Description, the total in Money in.`;
+
+/** What to give for each kind of document. */
+export const KINDS = `Choose "kind":
+${KINDS_PAYMENTS}
 - "table" when the document gives figures by period (a P&L, a budget, a balance sheet, a cash flow statement).
   "columns": "Line", then each period heading exactly as printed (for example "FY2025", "Q3 2026", "Oct 2026", "2024").
   One row per line, in the document's order, subtotals and totals included as printed. Section titles without figures may be left out.
@@ -218,6 +222,19 @@ export interface ClaudeRead {
   bills: BillRead[];
   /** Whether the lines add up to the balances printed on the statement, where that was checked. */
   check?: { ok: boolean; text: string };
+  /** For kind "table", where the AI also said what each line and period is. Lines and periods in the order of the grid. */
+  figures?: FiguresRead;
+}
+
+export interface FiguresRead {
+  about: About;
+  company: string;
+  /** What printed amounts are multiplied by: 1, 1,000 or 1,000,000. */
+  times: number;
+  periods: { end: string | null; months: number | null; plan: boolean }[];
+  what: (What | null)[];
+  /** "row|column" of figures that are nowhere in the document's own text. Empty when it has none (a scan). */
+  unseen: string[];
 }
 
 export function readBills(grid: Grid): BillRead[] {
@@ -254,13 +271,13 @@ export function readReply(r: StreamResult): ClaudeRead {
   try { data = JSON.parse(r.text) as Record<string, unknown>; } catch { throw new ClaudeError('The answer could not be read as a table. Try again.'); }
 
   const columns = Array.isArray(data.columns) ? data.columns.map((c) => clean(c, 80)).slice(0, 60) : [];
-  if (!columns.length) throw new ClaudeError('Claude found no table in this document.');
+  if (!columns.length) throw new ClaudeError('No table was found in this document.');
   const rows = (Array.isArray(data.rows) ? data.rows : [])
     .filter((row): row is unknown[] => Array.isArray(row))
     .slice(0, 20000)
     .map((row) => columns.map((_, i) => clean(row[i])))
     .filter((row) => row.some((c) => c !== ''));
-  if (!rows.length) throw new ClaudeError('Claude found no figures in this document.');
+  if (!rows.length) throw new ClaudeError('No figures were found in this document.');
   const kind = data.kind === 'table' || data.kind === 'bill' || data.kind === 'sale' ? data.kind : 'transactions';
   if (kind === 'bill' && columns.join('|') !== BILL_COLUMNS.join('|')) throw new ClaudeError('Claude could not lay out this bill as expected. Try again.');
   const grid: Grid = { name: clean(data.title, 60) || 'Read by Claude', rows: [columns, ...rows] };

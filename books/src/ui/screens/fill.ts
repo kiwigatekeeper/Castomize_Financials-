@@ -1,14 +1,14 @@
 import type { ManagementPack, TransactionsDataset } from '../../domain/datasets';
 import { Money } from '../../domain/money';
-import { ClaudeError, MAX_PAYMENTS, modelLabel, usageText } from '../../import/claude';
+import { ClaudeError, MAX_PAYMENTS, usageText } from '../../import/claude';
 import { matchLines } from '../../import/reading';
 import {
   after, applyFill, checkBalances, fillProblem, inTracker, paymentGroups, planFill, reuseMatches, sharedLines, suggestLines,
   type FillMode, type FillRow, type PaymentGroup,
 } from '../../reporting/fill';
 import { monthLabel } from '../../reporting/management';
-import { claudeSettings } from '../../store/claude-settings';
 import { addLog, saveBills, saveDatasets } from '../../store/db';
+import { reader, readerLabel, readerName } from '../../store/reader';
 import { app, persist } from '../app';
 import { card, moneyCell, note, page } from '../components';
 import { h, toast } from '../dom';
@@ -30,7 +30,7 @@ const trackerMonths = (pack: ManagementPack) => pack.months.map((m) => monthLabe
 
 interface Job { status: 'matching' | 'failed'; error?: string; startedAt: number; abort: AbortController }
 const jobs = new Map<string, Job>();
-/** Files whose payments go to Claude as soon as the page opens (the person was told before sending the file). */
+/** Files whose payments go to the AI as soon as the page opens (the person was told before sending the file). */
 const onOpen = new Set<string>();
 /** The person's own choices in step 2, by file and cell. Anything not in here follows the proposal. */
 const choices = new Map<string, { mode?: FillMode; ticked?: boolean }>();
@@ -46,7 +46,7 @@ export function fillCard(d: TransactionsDataset): HTMLElement | null {
   const problem = fillProblem(pack, d);
   if (problem === 'document') return note('This is one invoice, not an account statement. It does not go in the Monthly tracker: its money arrives with the bank statement, and would be counted twice.');
   if (problem === 'no-pack' || problem === 'no-months') {
-    return note(h('span', null, 'To fill the Monthly tracker from this file, load your YTD / projections workbook first, under ', h('a', { href: '#/data' }, 'Data & settings'), '.'));
+    return note(h('span', null, 'To fill the Monthly tracker from this file, bring in a P&L for this year first (or your YTD / projections workbook), under ', h('a', { href: '#/imports' }, 'Import a file'), '.'));
   }
   if (problem === 'currency') return note(`This file is in ${d.currency}, and the Monthly tracker in ${pack!.currency}. Amounts are not converted, so it cannot fill the tracker.`);
   if (problem === 'other-months') return note(`None of these lines are in the months of your Monthly tracker (${trackerMonths(pack!)}), so there is nothing to fill in.`);
@@ -58,12 +58,12 @@ export function fillCard(d: TransactionsDataset): HTMLElement | null {
     h('div', { class: 'actions' }, h('a', { class: `button ${done ? '' : 'primary'}`, href: `#/imports/${encodeURIComponent(d.id)}/fill` }, done ? 'Open again' : 'Fill the Monthly tracker')));
 }
 
-// ---------- matching with Claude ----------
+// ---------- matching with an AI ----------
 
 async function matchPayments(d: TransactionsDataset, rerender: () => void): Promise<void> {
   const pack = app.state.pack;
-  const { key, model } = claudeSettings();
-  if (!pack || !key || jobs.get(d.id)?.status === 'matching') return;
+  const model = reader()?.model;
+  if (!pack || !model || jobs.get(d.id)?.status === 'matching') return;
   const groups = paymentGroups(pack, d, app.state.bills).filter((g) => g.line === undefined).slice(0, MAX_PAYMENTS);
   if (!groups.length) return;
   const changed = () => { if (location.hash === `#/imports/${encodeURIComponent(d.id)}/fill`) rerender(); };
@@ -89,7 +89,7 @@ async function matchPayments(d: TransactionsDataset, rerender: () => void): Prom
     orders.delete(d.id);
     await saveDatasets(app.state.datasets);
     const usage = usageText(model, res.inputTokens, res.outputTokens);
-    await addLog({ kind: 'import', summary: `${modelLabel(model)} matched the payments of “${d.name}”${usage ? `: ${usage}` : ''}` });
+    await addLog({ kind: 'import', summary: `${readerLabel(model)} matched the payments of “${d.name}”${usage ? `: ${usage}` : ''}` });
     jobs.delete(d.id);
   } catch (e) {
     job.status = 'failed';
@@ -100,22 +100,22 @@ async function matchPayments(d: TransactionsDataset, rerender: () => void): Prom
 }
 
 function matchBlock(d: TransactionsDataset, undecided: number, rerender: () => void): HTMLElement | null {
-  const s = claudeSettings();
+  const by = reader();
   const job = jobs.get(d.id);
   if (job?.status === 'matching') {
-    const status = h('p', { class: 'claude-progress', 'aria-live': 'polite' }, 'This usually takes less than a minute.');
+    const status = h('p', { class: 'claude-progress', 'aria-live': 'polite' }, by?.who === 'free' ? 'This can take a few minutes when the free service is busy.' : 'This usually takes less than a minute.');
     return h('div', { class: 'claude-reading' }, h('span', { class: 'boot-spinner', 'aria-hidden': 'true' }),
-      h('div', null, h('strong', null, `${modelLabel(s.model)} is matching the payments`), status),
+      h('div', null, h('strong', null, `${by?.label ?? 'The AI'} is matching the payments`), status),
       h('button', { class: 'button small', onclick: () => job.abort.abort() }, 'Stop'));
   }
   if (!undecided) return null;
   const asked = d.noticed !== undefined && !job;
-  if (!s.key) return note(h('span', null, words.matchNotReady[0], words.matchNotReady[1] ? h('a', { href: '#/data' }, words.matchNotReady[1]) : null, words.matchNotReady[2]));
+  if (!by) return note(h('span', null, words.matchNotReady[0], words.matchNotReady[1] ? h('a', { href: '#/data' }, words.matchNotReady[1]) : null, words.matchNotReady[2]));
   return h('div', { class: 'fill-block' },
-    asked ? h('p', null, `Claude left ${plural(undecided, 'payment')} for you to decide: choose ${undecided === 1 ? 'its line' : 'their lines'} below.`) : null,
-    job?.status === 'failed' ? note(job.error ?? 'Claude could not match these payments.', 'warn') : null,
-    h('div', { class: 'actions' }, h('button', { class: `button ${asked ? 'small' : 'primary'}`, onclick: () => void matchPayments(d, rerender) }, job ? 'Try again' : asked ? 'Ask Claude again' : `Match ${plural(undecided, 'payment')} with Claude`)),
-    h('p', { class: 'muted small-print' }, words.matchSends));
+    asked ? h('p', null, `${readerName(d.noticed!.model)} left ${plural(undecided, 'payment')} for you to decide: choose ${undecided === 1 ? 'its line' : 'their lines'} below.`) : null,
+    job?.status === 'failed' ? note(job.error ?? 'These payments could not be matched.', 'warn') : null,
+    h('div', { class: 'actions' }, h('button', { class: `button ${asked ? 'small' : 'primary'}`, onclick: () => void matchPayments(d, rerender) }, job ? 'Try again' : asked ? `Ask ${by.name} again` : `Match ${plural(undecided, 'payment')} with ${by.name}`)),
+    h('p', { class: 'muted small-print' }, words.matchSends(by.who)));
 }
 
 // ---------- step 1: a line for each payment ----------
@@ -209,8 +209,8 @@ export function fillScreen(d: TransactionsDataset, rerender: () => void): HTMLEl
   if (!pack || fillProblem(pack, d)) return page(title, back, fillCard(d));
 
   const reused = reuseMatches(pack, d, lists());
-  // Claude judges the wording better, where there is one to ask.
-  if (suggestLines(pack, d, lists(), !claudeSettings().key) + reused) void saveDatasets(app.state.datasets);
+  // An AI judges the wording better, where there is one to ask.
+  if (suggestLines(pack, d, lists(), !reader()) + reused) void saveDatasets(app.state.datasets);
   if (onOpen.delete(d.id)) queueMicrotask(() => void matchPayments(d, rerender));
 
   const groups = paymentGroups(pack, d, app.state.bills);
@@ -245,9 +245,9 @@ export function fillScreen(d: TransactionsDataset, rerender: () => void): HTMLEl
       h('p', null, `${plural(inTracker(pack, d).length, 'payment')} in the months of your tracker (${trackerMonths(pack)}).${outside ? ` ${plural(outside, 'line')} from other months ${outside === 1 ? 'is' : 'are'} left out.` : ''}`),
       balanceNote,
       shared ? note(`${plural(shared.count, 'line')} of this file ${shared.count === 1 ? 'is' : 'are'} also in “${shared.name}”. If both come from the same account, fill the tracker from only one of them, or the amounts are counted twice.`, 'warn') : null),
-    d.noticed?.points.length ? card('What Claude noticed',
+    d.noticed?.points.length ? card(`What ${readerName(d.noticed.model)} noticed`,
       h('ul', { class: 'noticed' }, d.noticed.points.map((p) => h('li', null, p))),
-      note(`Written by ${modelLabel(d.noticed.model)} from the payments of this file only. Check against the original before acting on it.`)) : null,
+      note(`Written by ${readerLabel(d.noticed.model)} from the payments of this file only. Check against the original before acting on it.`)) : null,
     card('1. Which line does each payment belong to?',
       matchBlock(d, undecided.length, rerender),
       paymentsTable(d, pack, groups, rerender)),

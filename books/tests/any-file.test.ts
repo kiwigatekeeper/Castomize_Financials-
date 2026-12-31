@@ -7,6 +7,17 @@ import { parseCsv } from '../src/import/csv';
 
 // All figures below are invented.
 
+describe('finding the heading row', () => {
+  it('does not take amounts for Excel dates', () => {
+    const rows: Grid['rows'] = [['Acme (invented)', null, null], ['', 'FY2024', 'FY2025'], ['Revenue', 410000, 655000], [null, null, null], ['Grants', 40000, 25000], ['Staff', -210000, -300000], ['Rent', -36000, -42000], ['Audit', -9000, -12000]];
+    expect(guessLayout([{ name: 'P&L', rows }])).toMatchObject({ headerRow: 1, kind: 'table', labelCol: 0, periodCols: [1, 2] });
+  });
+  it('still knows a row of month dates', () => {
+    const rows: Grid['rows'] = [['Tracker', null, null, null], ['S$', 46296, 46327, 46357], ['Sales', 10, 20, 30], ['Rent', -1, -1, -1]];
+    expect(guessLayout([{ name: 'M', rows }]).headerRow).toBe(1);
+  });
+});
+
 describe('reading CSV text', () => {
   it('handles quotes, commas inside quotes, doubled quotes and line breaks', () => {
     expect(parseCsv('a,b,c\n"1,5","say ""hi""","two\nlines"\n')).toEqual([['a', 'b', 'c'], ['1,5', 'say "hi"', 'two\nlines']]);

@@ -62,6 +62,6 @@ export function claudeKeyCard(changed: () => void, opts: { compact?: boolean } =
     ].filter((x): x is HTMLDivElement | HTMLUListElement => x !== null));
   };
   fill();
-  return card('Optional: read scans and photos with Claude', body,
-    s.key ? null : note('You don’t need this for Excel, CSV or PDF statements from your bank. It is only for scans and photos.'));
+  return card('Optional: read documents with Claude (paid)', body,
+    s.key ? null : note('You don’t need this. The free AI above reads the same documents; Claude is more careful, and is billed to your own Claude API account.'));
 }

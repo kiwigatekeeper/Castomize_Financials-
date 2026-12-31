@@ -7,7 +7,9 @@ import { confirmBox, confirmTyped, saveFile } from '../host';
 import { words } from '../words';
 import { takeFiles } from '../importing';
 import { claudeKeyCard } from '../claude-key';
+import { freeAiCard } from '../free-ai-card';
 import { forgetClaudeKey } from '../../store/claude-settings';
+import { forgetFreeAi } from '../../store/free-ai';
 
 /** The two workbooks are imported straight away; any other file goes to "Import a file" to be checked. */
 async function importFiles(files: FileList | File[], rerender: () => void): Promise<void> {
@@ -17,7 +19,7 @@ async function importFiles(files: FileList | File[], rerender: () => void): Prom
 
 export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
   const input = h('input', {
-    type: 'file', accept: '.xlsx,.xlsm,.csv,.txt,.tsv,.pdf,.png,.jpg,.jpeg,.webp,.gif', multiple: true, class: 'visually-hidden', id: 'file-input',
+    type: 'file', accept: '.xlsx,.xlsm,.csv,.txt,.tsv,.pdf,.pptx,.docx,.png,.jpg,.jpeg,.webp,.gif', multiple: true, class: 'visually-hidden', id: 'file-input',
     onchange: (e: Event) => { const t = e.target as HTMLInputElement; if (t.files) void importFiles(t.files, rerender); },
   });
   const drop = h('label', { class: 'drop', for: 'file-input' },
@@ -106,6 +108,17 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
           rerender();
         },
       }, 'Restore') : null,
+      entry.undo ? h('button', {
+        class: 'button small',
+        onclick: async () => {
+          if (!(await confirmBox('Take these figures out again? Your statements and this year’s figures go back to what they were just before, so any change made after it is undone too.'))) return;
+          const { historical, pack, packImported, added } = structuredClone(entry.undo!);
+          Object.assign(app.state, { historical, pack, packImported, datasets: app.state.datasets.filter((d) => !added.includes(d.id)) });
+          await persist({ kind: 'restore', summary: `Undid: ${entry.summary}` });
+          toast('Figures taken out');
+          rerender();
+        },
+      }, 'Undo') : null,
       entry.historicalSnapshot ? h('button', {
         class: 'button small',
         onclick: async () => {
@@ -133,6 +146,7 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
         }, 'Download backup'),
         h('label', { class: 'button', for: 'backup-input' }, 'Restore from backup…', backupInput))),
     settings,
+    freeAiCard(rerender),
     claudeKeyCard(rerender),
     history,
     card('Danger zone',
@@ -143,6 +157,7 @@ export async function dataScreen(rerender: () => void): Promise<HTMLElement> {
           if (!(await confirmTyped(words.eraseAsk, 'DELETE'))) return;
           await wipeEverything();
           forgetClaudeKey();
+          forgetFreeAi();
           await boot();
           toast('Everything erased');
           rerender();

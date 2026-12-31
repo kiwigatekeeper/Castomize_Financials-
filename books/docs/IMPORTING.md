@@ -57,16 +57,25 @@ A PDF downloaded from a bank holds its own text. The site reads it by itself, wi
 - **Bank and card statements.** Columns are found from their headings (Withdrawals, Debit, Paid out, Débit…), and each amount goes under the column it is lined up with. Understood: a date printed once for several payments, dates without a year, descriptions over several lines, one amount column with signs or CR/DR, a balance printed once a day, several accounts or currencies in one file (each becomes its own list), dates printed under the description.
 - **It checks itself.** Opening balance + lines = closing balance, or line by line along the running balance. When they do not follow, the page says from which date to look.
 - **Locked PDFs** ask for their password on the page. It opens the file once and is not kept.
-- **Tables by period** (a P&L, a budget) become rows and columns for the usual check page.
+- **Financial statements and tables by period** (a P&L, a balance sheet, a cash flow statement, a budget): each page becomes a statement, and the page *Where each figure goes* opens (section 8).
 - **Invoices and receipts** fill in a first draft of the bill form, next to a picture of the page.
-- **Scans and photos hold no text.** Download the original from the bank, type the receipt in with its picture next to the form, or use Claude (section 5).
+- **Scans and photos hold no text.** Download the original from the bank, type the receipt in with its picture next to the form, or let an AI read it (section 5).
 
-## 5. Scans and photos, read by Claude (optional)
+## 5. Scans, photos, reports and decks, read by an AI (optional)
 
-Documents that only exist as a scan or a picture (JPEG, PNG, WebP or GIF; HEIC photos must be exported as JPEG first), or a PDF the site did not understand.
+Documents that only exist as a scan or a picture (JPEG, PNG, WebP or GIF; HEIC photos must be exported as JPEG first), PowerPoint and Word files, or a PDF the site did not understand.
+
+### Gemma 4, free, through OpenRouter
+
+1. **Connect OpenRouter once**, on Import a file or under Data & settings. You sign in on openrouter.ai in another tab and approve; OpenRouter gives this browser a key of its own (OAuth with PKCE, `src/store/free-ai.ts`). It is called *Financials* in your OpenRouter account, where you can delete it. It is not in backups and not on GitHub.
+2. **Drop the file and press *Read it with Gemma 4*.** The document is read a few pages at a time. A scan is cut into sharp strips; a PDF with text gives its text and a picture of each page; PowerPoint and Word give their text, tables and the figures behind their charts, not their pictures.
+3. **What it may use** (`src/import/openrouter.ts`): two sizes of Gemma 4, both marked `:free`; Google AI Studio only; `data_collection: deny`, which refuses services that may train on what they receive. OpenRouter lists Google AI Studio as keeping requests for 55 days (December 2026).
+4. **Limits**: 50 requests a day on a free account, failed tries included; a document takes one or a few. The free service is often busy: the site tries up to five times, then offers *Try again*, which does not ask twice for what was already read.
+
+### Claude, paid, with your own API key
 
 1. **Add your Claude API key once**, under Data & settings. It is paid by use. It is kept in this browser only (not in backups, not on GitHub) and sent only to the Claude API.
-2. **Drop the file and press *Send to Claude*.** That file is sent, with your company's name; if it is a statement, the next step then sends its payments. Large photos are scaled down first. A PDF can be up to 30 MB; a very long statement is better split by month.
+2. **Drop the file and press *Read it with Claude*.** That file is sent, with your company's name; if it is a statement, the next step then sends its payments. Large photos are scaled down first. A PDF can be up to 30 MB; a very long statement is better split by month.
 3. **Claude returns a table**: a list of dated amounts (date, description, category, money in, money out, balance), a table of figures by period, or one line per bill or receipt (section 7). It is asked to copy figures exactly, never to estimate them, and to say in a note what it left out or could not read.
 4. **You check it** on the usual page, with a warning to compare it with the original, then import it like any spreadsheet. A statement of an account you already imported (same name) is offered as an addition to it, duplicates skipped.
 5. **A statement goes on to the Monthly tracker** (section 6).
@@ -75,9 +84,9 @@ After each read, the tokens used and the cost at list price are shown and kept i
 
 ## 6. From a statement to the Monthly tracker
 
-Works for any imported list of dated amounts (Excel, CSV, PDF or photo) in the tracker's currency, for the months the tracker has. The YTD / projections workbook must be loaded first, because it gives the tracker its months and lines.
+Works for any imported list of dated amounts (Excel, CSV, PDF or photo) in the tracker's currency, for the months the tracker has. The tracker needs its months and lines first: from the YTD / projections workbook, or from a P&L for this year (section 8).
 
-1. **Each payment gets a line.** You choose it once; the next payment to the same company gets the same line, marked *Same line as last time*. When a line's name fits the wording (payroll → Salaries), it is suggested and marked. With a Claude API key, Claude can propose the rest (it receives the payments of this file and the names of the tracker's lines, no saved figure). *Not income or a cost* leaves a payment out: transfers between your accounts, loans, card repayments, tax payments. The same wording gets the same line in later files.
+1. **Each payment gets a line.** You choose it once; the next payment to the same company gets the same line, marked *Same line as last time*. When a line's name fits the wording (payroll → Salaries), it is suggested and marked. With an AI connected, it can propose the rest (it receives the payments of this file and the names of the tracker's lines, no saved figure). *Not income or a cost* leaves a payment out: transfers between your accounts, loans, card repayments, tax payments. The same wording gets the same line in later files.
 2. **The sums by month are shown next to the tracker's figures.** Empty cells are ticked. A cell that already has a figure, or a closed month, is not: choose *Replace the figure* or *Add to the figure*. The month-end balance is offered as cash when the running balance follows the amounts.
 3. **Put the figures in.** The version before is kept in Data & settings, History.
 
@@ -90,3 +99,15 @@ A supplier's bill, invoice or receipt goes to **Financials → Bills & receipts*
 Payments are looked for in every imported statement, from 7 days before the document's date to 90 days after it is due. An exact amount with the supplier's name or the document's number in the bank's wording is matched by itself. An exact amount alone is proposed with *Yes*. Amounts in another currency are never compared, only names.
 
 The original file is not kept, only what was read from it. The matching is in `src/reporting/bills.ts`.
+
+## 8. Where each figure goes
+
+Opens for any table that is a statement or key figures: read by an AI, found in a PDF, or imported from Excel or CSV. It can be opened again from the page of the imported file.
+
+1. **What each line is.** An AI says it with the document; otherwise the wording does (`src/reporting/recognise.ts`). Lines that are not certain are marked. *Total* lines are only used to check.
+2. **Where each period goes**, at the top of its column. Full years go to the Financial statements. A period from January to the month your year to date runs to goes to Year to date (nine monthly columns are added up). A single month goes to the Monthly tracker when the tracker has it. A plan for the next quarter goes to the Outlook. From a balance sheet in the middle of a year, only the cash is used. Anything else stays in the imported file, with the reason.
+3. **Signs and units.** Amounts are shown in full and costs are negative, whatever the document prints. *Amounts are printed in thousands* is noticed from the headings and can be changed.
+4. **Totals printed without their detail**: when a summary gives revenue, gross profit and EBITDA only, the costs between them are worked out and marked as such.
+5. **Confirm** writes everything at once. *Undo* in History takes it all out again.
+
+The rules are in `src/reporting/place.ts`; an AI never does a sum. What a document cannot fill yet: the deals of the Pipeline, and the Ledger.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.0 · any financial document, put in the right sections
+
+- **Where each figure goes.** A P&L, a balance sheet, a cash flow statement or a list of key figures no longer stops at an imported file: a new page shows every line, says what it is (revenue, staff cost, cash…) and where each period goes: Financial statements, Year to date, the Monthly tracker or the Outlook. Everything can be corrected, and nothing is saved before *Confirm*.
+- **It checks itself.** Lines are added up against the printed totals, assets against liabilities and equity, opening cash against closing cash. A figure an AI gave that is not in the document's own text is shown in yellow.
+- **It is careful.** A year already in the statements, or a cell of the tracker that holds another figure, is only replaced when asked. Budgets and forecasts stay apart from actual figures. A lone revenue line is not turned into a profit. Another currency needs a rate typed by you.
+- **No workbook is needed to start.** The first P&L for this year creates the year to date, the tracker and the outlook; the first yearly accounts create the financial statements.
+- **Free AI: Connect OpenRouter.** Scans, photos, reports, investor decks (PowerPoint) and Word files can be read by Gemma 4, Google's free model, through OpenRouter. You sign in there and come back: there is no key to copy. Only models marked free are ever asked for, and only a service listed as not training on what it receives. When the free service is busy the site waits, tries again, and goes on from where it stopped.
+- Financial reports in PDF with text inside are read by the site itself when their totals add up, without any AI.
+- **Run rates on the Snapshot**: revenue run rate per year, cash in the bank, and cash run rate per month. Both can be searched and added to My statements. With only past years loaded, the Snapshot shows the latest of them.
+- **Undo** under Data & settings, History takes out everything one document put in.
+- Fixed: an Excel table whose amounts look like Excel dates (25,000, 40,000) could be read with the wrong heading row.
+- Claude with your own API key still works, under Data & settings, for those who want it.
+
 ## 0.15.0 · bank PDFs are read on the site itself, without a key
 
 - **Drop a PDF statement and it is read at once, in the browser.** No Claude, no API key, no cost, and the file is not sent anywhere.

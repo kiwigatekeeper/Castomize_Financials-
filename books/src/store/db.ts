@@ -7,7 +7,7 @@ export * from './state';
 
 /**
  * Local-first storage. Everything lives in this browser's IndexedDB, on this
- * computer only. The built page can reach the Claude API and nothing else, and
+ * computer only. The built page can reach OpenRouter and the Claude API and nothing else, and
  * only for a file the person chooses to send. Use Data → Download backup to keep a copy, and to move computers.
  */
 

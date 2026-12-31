@@ -204,15 +204,17 @@ export const plainFigure = (v: string | null | undefined): string => (v == null 
  * A box to change one figure. It commits when you press Enter or leave the box,
  * and only if the value really changed.
  */
-export function figureInput(value: string | null | undefined, label: string, key: string, commit: (v: string | null) => void): HTMLInputElement {
+export function figureInput(value: string | null | undefined, label: string, key: string, commit: (v: string | null) => void, grouped = false): HTMLInputElement {
+  // Grouped (1,234,567) where the figure is mostly read, to compare it with a document.
+  const shown = () => (grouped ? plainFigure(value).replace(/^-?\d+/, (n) => n.replace(/\B(?=(\d{3})+$)/g, ',')) : plainFigure(value));
   return h('input', {
-    class: 'num-input', inputmode: 'decimal', value: plainFigure(value), placeholder: '–', 'aria-label': label, 'data-key': key,
+    class: 'num-input', inputmode: 'decimal', value: shown(), placeholder: '–', 'aria-label': label, 'data-key': key,
     onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') (e.target as HTMLInputElement).blur(); },
     onchange: (e: Event) => {
       const input = e.target as HTMLInputElement;
       const v = parseFigure(input.value);
-      if (v === 'bad') { toast('Please type a number. Costs are negative, e.g. -1200', 'error'); input.value = plainFigure(value); return; }
-      if (v === (value ?? null) || (v && value && Money.of(v).equals(Money.of(value)))) { input.value = plainFigure(value); return; }
+      if (v === 'bad') { toast('Please type a number. Costs are negative, e.g. -1200', 'error'); input.value = shown(); return; }
+      if (v === (value ?? null) || (v && value && Money.of(v).equals(Money.of(value)))) { input.value = shown(); return; }
       commit(v);
     },
   });

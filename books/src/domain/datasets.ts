@@ -1,3 +1,4 @@
+import type { About, What } from './figures';
 import type { BalanceRole } from './opening-balances';
 
 /**
@@ -170,8 +171,24 @@ export interface ImportedTransaction {
   hint?: 'before' | 'name' | 'no';
 }
 
-export interface ImportedPeriod { key: string; label: string; months: number | null }
-export interface ImportedLine { id: string; label: string; values: Record<string, string | null> }
+export interface ImportedPeriod {
+  key: string;
+  label: string;
+  months: number | null;
+  /** Last day, YYYY-MM-DD, when an AI read it from the document. Otherwise worked out from the label. */
+  end?: string | null;
+  /** A budget or a forecast is never mixed with actual figures. */
+  plan?: boolean;
+}
+export interface ImportedLine {
+  id: string;
+  label: string;
+  values: Record<string, string | null>;
+  /** What the line is (see figures.ts), when an AI or the person said so. */
+  what?: What;
+  /** The title printed above it in the file, such as "Current liabilities". */
+  under?: string;
+}
 
 interface DatasetBase {
   id: string;
@@ -199,7 +216,15 @@ export interface TransactionsDataset extends DatasetBase {
 }
 
 /** A table of lines by period: a P&L, a budget, KPIs by month. */
-export interface TableDataset extends DatasetBase { kind: 'table'; periods: ImportedPeriod[]; lines: ImportedLine[] }
+export interface TableDataset extends DatasetBase {
+  kind: 'table';
+  periods: ImportedPeriod[];
+  lines: ImportedLine[];
+  /** Which statement it is, when an AI or the person said so. */
+  about?: About;
+  /** Where its figures were put, by period: "Financial statements", "Monthly tracker". */
+  placed?: { at: string; where: string[] };
+}
 
 export type Dataset = TransactionsDataset | TableDataset;
 

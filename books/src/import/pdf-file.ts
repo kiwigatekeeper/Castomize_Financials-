@@ -55,7 +55,8 @@ export async function openPdfFile(file: Blob, password?: string): Promise<{ pdf:
   const task = lib.getDocument({
     data: new Uint8Array(await file.arrayBuffer()), password,
     BinaryDataFactory: Extras, useWorkerFetch: false, cMapUrl: 'x/', cMapPacked: true, standardFontDataUrl: 'x/', wasmUrl: beside('decoders/'),
-    enableXfa: false, stopAtErrors: false,
+    // The stand-in fonts of pdf/ rather than the computer's own, so every page is drawn the same everywhere.
+    useSystemFonts: false, enableXfa: false, stopAtErrors: false,
   });
   const close = () => { void task.destroy().catch(() => undefined); };
   try {

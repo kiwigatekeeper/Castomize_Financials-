@@ -49,8 +49,13 @@ export function gridOf(pages: Piece[][], name: string): Grid | null {
     }
   }
   rows.push(heads.map((h, i) => h || (i ? '' : 'Line')));
+  let figures = 0;
   for (const l of lines.slice(first)) {
-    if (!data(l)) continue;
+    if (!data(l)) {
+      // A title between two blocks ("Current liabilities") says what the lines below it are.
+      if (l.cells.length === 1 && !isFigure(l.cells[0]!) && l.cells[0]!.s.length <= 60) rows.push([l.cells[0]!.s, ...kept.map(() => '')]);
+      continue;
+    }
     if (l === lines[first] && l.cells.filter((c) => /^(?:FY\s?)?(?:19|20)\d{2}[A-Z]?$/i.test(c.s)).length) continue;
     const row = heads.map(() => '');
     for (const c of l.cells) {
@@ -58,8 +63,11 @@ export function gridOf(pages: Piece[][], name: string): Grid | null {
       row[to] = `${row[to]} ${c.s}`.trim();
     }
     rows.push(row);
+    figures++;
   }
-  return rows.length > 3 ? { name, rows } : null;
+  // What stands below the last figures is a note or a page number.
+  while (rows.length > 1 && !rows.at(-1)!.slice(1).some(Boolean)) rows.pop();
+  return figures > 2 ? { name, rows } : null;
 }
 
 // ---------- an invoice ----------

@@ -103,14 +103,28 @@ export function latestCashMonth(pack: ManagementPack): PackMonth | null {
   return (closed.length ? closed : withCash).at(-1) ?? null;
 }
 
+/** Whether the year to date holds any figure. A tracker started from a single month has none. */
+export const hasYtd = (pack: ManagementPack) => pack.ytdMonths > 0 && pack.lines.some((l) => !Money.of(l.ytd).isZero());
+
+const monthAmounts = (m: PackMonth): Amounts => Object.fromEntries(Object.entries(m.values).flatMap(([id, v]) => (v == null ? [] : [[id, Money.of(v)]])));
+/** Months with both income and costs, closed ones only when there are any. */
+function fullMonths(pack: ManagementPack): PackMonth[] {
+  const has = (m: PackMonth, kind: PackLine['kind']) => pack.lines.some((l) => l.kind === kind && m.values[l.id] != null);
+  const filled = pack.months.filter((m) => has(m, 'revenue') && has(m, 'cost'));
+  const closed = filled.filter((m) => m.status === 'Closed');
+  return closed.length ? closed : filled;
+}
+
 export function runway(pack: ManagementPack): Runway {
   const ytd = summarise(pack, ytdAmounts(pack));
-  const burn = pack.ytdMonths > 0 ? ytd.result.negated().max(Money.zero()).dividedBy(String(pack.ytdMonths)).round() : null;
+  const recent = hasYtd(pack) ? [] : fullMonths(pack);
+  const loss = recent.length ? Money.sum(recent.map((m) => summarise(pack, monthAmounts(m)).result)).dividedBy(String(recent.length)) : hasYtd(pack) ? ytd.result.dividedBy(String(pack.ytdMonths)) : null;
+  const burn = loss && loss.negated().max(Money.zero()).round();
   let cash: Money | null = null;
   let cashSource = 'No cash balance entered yet';
   if (pack.cashEndOfYtd !== null) {
     cash = Money.of(pack.cashEndOfYtd);
-    cashSource = 'Cash at the end of the YTD period (Inputs)';
+    cashSource = `Cash at the end of ${ytdLabel(pack)}`;
   } else {
     const m = latestCashMonth(pack);
     if (m?.cash) {
@@ -121,8 +135,50 @@ export function runway(pack: ManagementPack): Runway {
   const months = cash && burn && burn.isPositive() ? cash.amount.dividedBy(burn.amount) : null;
   return {
     cash, cashSource, burnPerMonth: burn, months,
-    basisNote: 'Burn = average monthly loss over the YTD months (a P&L figure, not actual cash out).',
+    basisNote: `Burn = average monthly loss over ${recent.length ? 'the months filled in' : 'the YTD months'} (a P&L figure, not actual cash out).`,
   };
+}
+
+// ---------- Run rates ----------
+
+export interface RunRate { perMonth: Money; perYear: Money; basis: string }
+
+/**
+ * What a year of revenue would be at today's pace: the average month of
+ * commercial revenue, times twelve. Uses the latest months of the tracker that
+ * are complete (up to three), otherwise the year to date.
+ */
+export function revenueRunRate(pack: ManagementPack): RunRate | null {
+  const months = fullMonths(pack).slice(-3);
+  const perMonth = months.length
+    ? Money.sum(months.map((m) => summarise(pack, monthAmounts(m)).commercialRevenue)).dividedBy(String(months.length)).round()
+    : hasYtd(pack) ? summarise(pack, ytdAmounts(pack)).commercialRevenue.dividedBy(String(pack.ytdMonths)).round() : null;
+  if (!perMonth) return null;
+  const basis = months.length > 1 ? `average of ${monthLabel(months[0]!.month)} to ${monthLabel(months.at(-1)!.month)}` : months.length ? `${monthLabel(months[0]!.month)}${months[0]!.status === 'Open' ? ' (month still open)' : ''}` : `average month of ${ytdLabel(pack)}`;
+  return { perMonth, perYear: perMonth.times('12').round(), basis };
+}
+
+export interface CashPace { perMonth: Money; latest: Money; /** Months left at this pace; null when cash is growing. */ months: Dec | null; basis: string }
+
+/**
+ * How fast the cash itself moves: the change between two bank balances, per
+ * month. Unlike burn it includes everything that went through the bank, money
+ * raised and loans too. `before` is the cash at the end of the last filed year.
+ */
+export function cashPace(pack: ManagementPack, before: { year: number; month: number; cash: string } | null = null): CashPace | null {
+  const at = (y: number, m: number) => y * 12 + m;
+  const points = [
+    ...(before ? [{ t: at(before.year, before.month), cash: before.cash, name: monthLabel(`${before.year}-${String(before.month).padStart(2, '0')}`) }] : []),
+    ...(pack.cashEndOfYtd !== null && pack.ytdMonths > 0 ? [{ t: at(pack.fiscalYear, pack.ytdMonths), cash: pack.cashEndOfYtd, name: monthLabel(`${pack.fiscalYear}-${String(pack.ytdMonths).padStart(2, '0')}`) }] : []),
+    ...pack.months.filter((m) => m.cash !== null).map((m) => ({ t: at(Number(m.month.slice(0, 4)), Number(m.month.slice(5))), cash: m.cash!, name: monthLabel(m.month) })),
+  ].sort((a, b) => a.t - b.t);
+  const last = points.at(-1);
+  // About a quarter back where there is a balance that old, so one large payment does not decide everything.
+  const first = [...points].reverse().find((p) => last && last.t - p.t >= 3) ?? points[0];
+  if (!first || !last || last.t === first.t) return null;
+  const latest = Money.of(last.cash);
+  const perMonth = latest.minus(Money.of(first.cash)).dividedBy(String(last.t - first.t)).round();
+  return { perMonth, latest, months: perMonth.isNegative() ? latest.amount.dividedBy(perMonth.abs().amount) : null, basis: `from ${first.name} to ${last.name}` };
 }
 
 // ---------- Next-quarter outlook ----------

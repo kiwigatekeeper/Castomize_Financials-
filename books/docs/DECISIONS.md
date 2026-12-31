@@ -40,3 +40,10 @@ To fill the Monthly tracker from a statement, a second request sends the payment
 
 ## 013 · A receipt explains a payment, it is not a second one
 Bills and receipts are kept apart from imported statements and never add an amount to the Monthly tracker: only the statement line does. A receipt gives that line its meaning (supplier, purpose, tracker line) and its proof. A match is made without asking only when the amount is exact, the bank's wording names the supplier or quotes the document number, and no other payment fits as well. Payments have no number of their own, so they are named by file, date, amount and wording; if a statement is deleted, its bills simply have no payment again. **Trade-off:** something paid in cash or with a personal card is in no statement, so it has to be typed in the tracker by hand.
+
+## 014 · A free AI, and what it is not trusted with
+The person wanted any document read without an API key. A Claude plan cannot power another website, so the site connects to OpenRouter (sign-in, no key to copy) and asks Gemma 4, whose free version is served by Google AI Studio, listed as not training on requests. `connect-src` now also allows `https://openrouter.ai`. **Trade-off:** it is a smaller model, limited to 50 requests a day and often busy. So it only transcribes and names what each line is; sums, signs, units and places are worked out here; figures missing from the document's own text are marked; the person confirms. Documents the site can read by itself never go to it.
+
+## 015 · Figures from a document go to sections only through one page
+Whatever read the document, the same page (*Where each figure goes*) shows every figure with its destination before anything is written, never replaces a figure without being asked, and leaves one entry in History that undoes all of it.
+

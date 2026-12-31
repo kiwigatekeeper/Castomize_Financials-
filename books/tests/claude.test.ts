@@ -113,7 +113,7 @@ describe('from the answer to a table', () => {
     expect(r('schema_enforcement_failed')).toThrow(/could not put this document into a table/);
     expect(r('refusal')).toThrow(/declined/);
     expect(r('end_turn', 'not json')).toThrow(ClaudeError);
-    expect(r('end_turn', JSON.stringify({ ...statement, rows: [] }))).toThrow(/no figures/);
+    expect(r('end_turn', JSON.stringify({ ...statement, rows: [] }))).toThrow(/no figures/i);
   });
 });
 

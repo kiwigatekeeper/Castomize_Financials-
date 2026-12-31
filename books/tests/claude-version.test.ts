@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addAnswer, finish, newReading, readTurns, values, writeQuestion } from '../src/claude/answer';
+import { addAnswer, finish, newReading, readTurns, values, writeQuestion } from '../src/import/answer';
 import type { Snapshot, Store } from '../src/claude/bridge';
-import { layOut, quietRow, type Page } from '../src/claude/pages';
+import { layOut, quietRow, type Page } from '../src/import/pages';
 import { ChangedElsewhere, pack, unpack, Vault } from '../src/claude/vault';
 import { checkBalance } from '../src/import/balance';
 import { BILL_COLUMNS, TX_COLUMNS } from '../src/import/claude';
-import { group } from '../src/import/reading.claude';
+import { group } from '../src/import/read-pages';
 
 const head = (over = {}) => JSON.stringify({ kind: 'transactions', title: 'Merlion account', currency: 'SGD', columns: TX_COLUMNS, ...over });
 const row = (date: string, what: string, moneyIn: string, moneyOut: string, balance = '') => JSON.stringify([date, what, '', moneyIn, moneyOut, balance]);
@@ -57,10 +57,10 @@ describe('reading an answer', () => {
   });
 
   it('refuses an empty answer', () => {
-    expect(() => finish(newReading())).toThrow('no table');
+    expect(() => finish(newReading())).toThrow('No table');
     const r = newReading();
     addAnswer(r, head());
-    expect(() => finish(r)).toThrow('no figures');
+    expect(() => finish(r)).toThrow('No figures');
   });
 });
 

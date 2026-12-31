@@ -1,6 +1,7 @@
 import type { Bill } from '../../domain/datasets';
 import { Money } from '../../domain/money';
-import { costText, modelLabel } from '../../import/claude';
+import { costText } from '../../import/claude';
+import { readerLabel, readerName } from '../../store/reader';
 import {
   allPayments, candidates, duplicateOf, matchBills, paymentFor, setLine, settle, statusOf, takenBy, usualLine, withoutBill,
   type BillStatus, type Payment, type Payments,
@@ -119,9 +120,9 @@ export function checkBills(d: BillDraft, rerender: () => void): HTMLElement {
   return page(d.readHere?.typed ? 'Type it in' : one ? `Check the ${word(d.bills[0]!)}` : `Check ${d.bills.length} bills and receipts`, null,
     h('div', { class: 'card' },
       h('h2', null, d.fileName),
-      r ? note(`Read by ${modelLabel(r.model)}${cost ? ` (${cost})` : ''}. Compare with the original before keeping it: Claude can misread a figure.`, 'warn') : null,
+      r ? note(`Read by ${readerLabel(r.model)}${cost ? ` (${cost})` : ''}. Compare with the original before keeping it: ${readerName(r.model)} can misread a figure.`, 'warn') : null,
       d.readHere ? note(d.readHere.typed ? 'Copy what the document says into the boxes below.' : 'Filled in from the text of the PDF, here in your browser. Compare each box with the original, and correct what is wrong.', d.readHere.typed ? undefined : 'warn') : null,
-      r?.notes ? note(`Claude's note: ${r.notes}`) : null,
+      r?.notes ? note(`${readerName(r.model)}’s note: ${r.notes}`) : null,
       d.picture ? d.fileName.toLowerCase().endsWith('.pdf')
         ? h('div', { class: 'bill-page', tabindex: '0' }, h('img', { src: d.picture, alt: `First page of ${d.fileName}` }))
         : h('img', { class: 'bill-picture', src: d.picture, alt: `The photo ${d.fileName}` }) : null),
@@ -261,7 +262,7 @@ export function billsScreen(rerender: () => void, param = ''): HTMLElement {
 
   if (!bills.length) {
     return page('Bills & receipts', actions,
-      emptyState('No bill or receipt yet', 'Drop a PDF or a photo on Import a file: Claude reads it, and Financials looks for the bank payment behind it.', { label: 'Import a file', href: '#/imports' }),
+      emptyState('No bill or receipt yet', 'Drop a PDF or a photo on Import a file: it is read, and Financials looks for the bank payment behind it.', { label: 'Import a file', href: '#/imports' }),
       unprovedCard);
   }
 

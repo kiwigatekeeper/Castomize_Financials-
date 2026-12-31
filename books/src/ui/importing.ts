@@ -1,19 +1,21 @@
-import type { Bill, ColumnRole, Dataset, SavedLayout, TransactionsDataset } from '../domain/datasets';
+import type { Bill, ColumnRole, Dataset, SavedLayout, TableDataset, TransactionsDataset } from '../domain/datasets';
 import { importFinancialStatements, looksLikeFinancialStatements } from '../import/financial-statements';
 import { importManagementPack, looksLikeManagementPack } from '../import/management-pack';
 import {
-  gridFromCsv, gridsFromWorkbook, guessCurrency, guessLayout, layoutSignature, mergeTransactions, readTable, readTransactions, type Grid,
+  cellText, gridFromCsv, gridsFromWorkbook, guessCurrency, guessLayout, layoutSignature, mergeTransactions, parseAmount, readTable, readTransactions, type Grid,
 } from '../import/any';
 import { readXlsx } from '../import/xlsx';
 import {
-  CLAUDE_TYPES, ClaudeError, MAX_PDF_BYTES, modelLabel, TX_COLUMNS, usageText, type ClaudeResult,
+  CLAUDE_TYPES, ClaudeError, MAX_PDF_BYTES, TX_COLUMNS, usageText, type ClaudeResult,
 } from '../import/claude';
 import type { BalanceCheckText } from '../import/balance';
+import { isOffice } from '../import/office';
 import { readFile } from '../import/reading';
 import { CURRENCIES } from '../reporting/format';
 import { usualLine } from '../reporting/bills';
-import { claudeSettings } from '../store/claude-settings';
+import { cell, makeTable, whole, yearEndOf, type PlaceTable } from '../reporting/place';
 import { addLog } from '../store/db';
+import { reader, readerLabel, readerName } from '../store/reader';
 import { app, companyName, persist } from './app';
 import { toast } from './dom';
 import { readPdfHere } from './reading-here';
@@ -44,16 +46,16 @@ export interface Pending {
   currency: string;
   /** One invoice the company issued: kept as a file, never put in the Monthly tracker. */
   document?: boolean;
-  /** Set when Claude read the file (a PDF or a photo). */
+  /** Set when an AI read the file (a PDF or a photo). */
   readBy?: ReadBy;
   /** Set when the site read a PDF by itself. `left`: dated lines without a clear amount. */
   readHere?: { file: File; kind: 'statement' | 'table' | 'invoice'; check?: BalanceCheckText; left: number };
 }
 
 /** Why the site could not read a file by itself. */
-export type Unread = 'scan' | 'photo' | 'locked' | 'wrong-password' | 'unclear';
+export type Unread = 'scan' | 'photo' | 'office' | 'locked' | 'wrong-password' | 'unclear' | 'report';
 
-/** A PDF or photo waiting to be sent to Claude, being read, or that could not be read. */
+/** A document waiting to be sent to an AI (Gemma 4 or Claude), being read, or that could not be read. */
 export interface ClaudeJob {
   file: File;
   why?: Unread;
@@ -82,6 +84,19 @@ export interface BillDraft {
 }
 
 export const billQueue: BillDraft[] = [];
+
+/** The statements and key figures of one document, waiting for a last look at where they go. */
+export interface PlaceDraft {
+  fileName: string;
+  tables: PlaceTable[];
+  company?: string;
+  readBy?: ReadBy;
+  file?: File;
+  /** The site put it together from the text of a PDF. */
+  here?: boolean;
+}
+
+export const placeQueue: PlaceDraft[] = [];
 
 /** Files waiting to be checked, first one on screen. */
 export const queue: Pending[] = [];
@@ -156,12 +171,18 @@ export async function takeFiles(files: FileList | File[]): Promise<boolean> {
         if (file.size > limit) throw new Error(`this file is ${Math.round(file.size / 1048576)} MB. Split it into smaller files (under ${Math.round(limit / 1048576)} MB) and drop them one at a time.`);
         if (ext === 'pdf') await readPdfHere(file); else claudeQueue.push({ file, status: 'waiting', why: 'photo' });
         waiting = true;
+      } else if (isOffice(file.name)) {
+        if (file.size > MAX_PDF_BYTES * 2) throw new Error('this file is very large. Save it as a PDF, or split it.');
+        claudeQueue.push({ file, status: 'waiting', why: 'office' });
+        waiting = true;
+      } else if (ext === 'ppt' || ext === 'doc') {
+        toast(`${file.name}: this is an old Office format. Open it and save it as .${ext}x or as a PDF, then drop it again.`, 'error');
       } else if (ext === 'heic' || ext === 'heif') {
         toast(`${file.name}: this photo format can't be sent. On the phone, share or export it as a JPEG, then drop it again.`, 'error');
       } else if (ext === 'xls') {
         toast(`${file.name}: this is the old Excel format. Open it in Excel and save it as .xlsx or CSV, then drop it again.`, 'error');
       } else {
-        toast(`${file.name}: Financials reads Excel (.xlsx), CSV, PDF and JPEG, PNG or WebP pictures.`, 'error');
+        toast(`${file.name}: Financials reads Excel (.xlsx), CSV, PDF, PowerPoint, Word and JPEG, PNG or WebP pictures.`, 'error');
       }
     } catch (e) {
       toast(`${file.name}: ${(e as Error).message}`, 'error');
@@ -213,9 +234,49 @@ export async function commit(p: Pending): Promise<string> {
   return id;
 }
 
-// ---------- reading a PDF or a photo with Claude ----------
+// ---------- where the figures of a table go ----------
 
-/** Turns Claude's table into a file to check, with the columns already set. */
+/** "S$'000" or "in millions" above a table: what its amounts are multiplied by. */
+export function timesIn(grid: Grid): number {
+  const top = grid.rows.slice(0, 12).flat().map(cellText).join(' ');
+  if (/['’]000\b|\bin thousands\b|\$\s?k\b/i.test(top)) return 1000;
+  return /\bin millions\b|\$\s?(?:m|mn|million)\b/i.test(top) ? 1_000_000 : 1;
+}
+
+/** Looks at a table already kept as an imported file. */
+export function placeDraftOf(ds: TableDataset, times = 1): PlaceDraft {
+  return { fileName: ds.name, tables: [makeTable(structuredClone(ds), { yearEnd: yearEndOf(app.state.historical), times })] };
+}
+
+/** Whether a table looks like a statement or key figures, so it is worth asking where its figures go. */
+export const worthPlacing = (t: PlaceTable) => t.about !== 'other' && whole(t) && t.periods.some((p) => p.covers.end !== null);
+
+/** A statement or key figures read by an AI, with what it said each line is. */
+function tableFromRead(fileName: string, { read }: ClaudeResult): PlaceTable {
+  const f = read.figures;
+  const [head = [], ...rows] = read.grid.rows;
+  const periods = head.slice(1).map((label, i) => ({ key: `p${i}`, label: cellText(label) || `Column ${i + 1}`, months: f?.periods[i]?.months ?? null }));
+  const { lines: kept } = readTable({ name: '', rows: [head, ...rows.map((r, i) => [`${i}`, ...r.slice(1)])] }, 0, 0, periods.map((_, i) => i + 1));
+  const used = new Map(kept.map((l) => [Number(l.label), l]));
+  const cells: Record<string, string | null> = {};
+  const unseen: string[] = [];
+  const ds: TableDataset = {
+    kind: 'table', id: newId(), name: read.title || baseName(fileName), currency: read.currency && CURRENCIES[read.currency] ? read.currency : read.currency ?? 'SGD',
+    sources: [fileName], importedAt: new Date().toISOString(), periods, ...(f ? { about: f.about } : {}),
+    lines: rows.flatMap((r, i) => {
+      if (!used.has(i)) return [];
+      const id = `l${i + 1}`;
+      periods.forEach((p, c) => { cells[cell(id, p.key)] = parseAmount(r[c + 1] ?? null, true); if (f?.unseen.includes(`${i}|${c}`)) unseen.push(cell(id, p.key)); });
+      const what = f?.what[i];
+      return [{ id, label: cellText(r[0]) || `Line ${i + 1}`, values: used.get(i)!.values, ...(what ? { what } : {}) }];
+    }),
+  };
+  return makeTable(ds, { yearEnd: yearEndOf(app.state.historical), times: f?.times ?? timesIn(read.grid), periods: f?.periods, cells, unseen });
+}
+
+// ---------- reading a document with an AI ----------
+
+/** Turns an AI's list of payments into a file to check, with the columns already set. */
 function pendingFromClaude(fileName: string, model: string, res: ClaudeResult): Pending {
   const { read } = res;
   const p = basePending(fileName, [read.grid]);
@@ -223,8 +284,6 @@ function pendingFromClaude(fileName: string, model: string, res: ClaudeResult): 
   if (read.kind === 'sale') p.document = true;
   if ((read.kind === 'transactions' || read.kind === 'sale') && head.join('|') === TX_COLUMNS.join('|')) {
     Object.assign(p, { kind: 'transactions', headerRow: 0, roles: ['date', 'description', 'category', 'in', 'out', 'balance'], dayFirst: true });
-  } else if (read.kind === 'table') {
-    Object.assign(p, { kind: 'table', headerRow: 0, labelCol: 0, periodCols: head.slice(1).map((_, i) => i + 1) });
   }
   p.currency = read.currency && CURRENCIES[read.currency] ? read.currency : guessCurrency(read.grid);
   p.name = read.title || baseName(fileName);
@@ -254,12 +313,13 @@ function draftFromClaude(file: File, model: string, res: ClaudeResult): BillDraf
 }
 
 /**
- * Sends one waiting file to Claude. When the answer is in, the file joins the
+ * Sends one waiting file to the AI. When the answer is in, the file joins the
  * usual check queue. `changed` is called on every step so the page can follow.
  */
 export async function sendToClaude(job: ClaudeJob, changed: () => void): Promise<void> {
-  const { key, model } = claudeSettings();
-  if (!key) return;
+  const by = reader();
+  if (!by) return;
+  const { model } = by;
   const abort = new AbortController();
   const again = job.passing === true;
   Object.assign(job, { status: 'reading', error: undefined, passing: undefined, startedAt: Date.now(), written: 0, stage: undefined, abort });
@@ -270,14 +330,25 @@ export async function sendToClaude(job: ClaudeJob, changed: () => void): Promise
       company: companyName() === 'Your company' ? undefined : companyName(),
       onProgress: (written, stage) => { job.written = written; job.stage = stage; },
     });
+    const tables = results.filter((r) => r.read.kind === 'table');
     for (const res of results) {
       if (res.read.kind === 'bill') billQueue.push(draftFromClaude(job.file, model, res));
-      else queue.push(pendingFromClaude(job.file.name, model, res));
+      else if (res.read.kind !== 'table') queue.push(pendingFromClaude(job.file.name, model, res));
+    }
+    // The statements of one document are looked at together: a balance sheet needs the year of its income statement.
+    if (tables.length) {
+      placeQueue.push({
+        fileName: job.file.name, file: job.file, tables: tables.map((r) => tableFromRead(job.file.name, r)), company: tables.map((r) => r.read.figures?.company).find(Boolean),
+        readBy: {
+          model, inputTokens: results.reduce((n, r) => n + r.inputTokens, 0), outputTokens: results.reduce((n, r) => n + r.outputTokens, 0),
+          notes: [...new Set(tables.map((r) => r.read.notes).filter(Boolean))].join(' '),
+        },
+      });
     }
     claudeQueue.splice(claudeQueue.indexOf(job), 1);
     const usage = usageText(model, results.reduce((n, r) => n + r.inputTokens, 0), results.reduce((n, r) => n + r.outputTokens, 0));
-    await addLog({ kind: 'import', summary: `${modelLabel(model)} read ${job.file.name}${usage ? `: ${usage}` : ''}` });
-    if (!location.hash.startsWith('#/imports')) toast(`Claude has read ${job.file.name}. Check it under Financials, Import a file.`);
+    await addLog({ kind: 'import', summary: `${readerLabel(model)} read ${job.file.name}${usage ? `: ${usage}` : ''}` });
+    if (!location.hash.startsWith('#/imports')) toast(`${readerName(model)} has read ${job.file.name}. Check it under Financials, Import a file.`);
   } catch (e) {
     job.status = 'failed';
     job.error = e instanceof ClaudeError ? e.message : `Something went wrong: ${(e as Error).message}`;

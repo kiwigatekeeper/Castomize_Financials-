@@ -1,14 +1,24 @@
 import { claudeSettings } from '../store/claude-settings';
+import { reader } from '../store/reader';
 import {
   CLAUDE_TYPES, ClaudeError, matchWithClaude, MAX_IMAGE_BYTES, MAX_IMAGE_EDGE, readWithClaude,
   type ClaudeResult, type LineForClaude, type MatchResult, type PaymentForClaude,
 } from './claude';
+import { isOffice } from './office';
+import { askGemma } from './openrouter';
+import { GEMMA_SIGHT } from './pages';
+import { matchPayments, readDocument } from './read-pages';
 
 /**
- * How a file gets read. On the public site it is sent to the Claude API with
- * the person's own key. In the copy that runs inside Claude, "reading.claude.ts"
- * takes the place of this file and uses their Claude plan instead.
+ * How a file gets read on the public site: by Gemma 4 through OpenRouter (free),
+ * or by the Claude API with the person's own key. In the copy that runs inside
+ * Claude, "reading.claude.ts" takes the place of this file and uses their Claude
+ * plan instead.
  */
+
+/** Pictures are small for Gemma 4, so a question can hold three scanned pages. */
+const GEMMA_PICTURES = 12;
+const GEMMA_PAYMENTS = 120;
 
 export interface ReadCall {
   file: File;
@@ -48,8 +58,15 @@ async function prepareImage(file: File, mediaType: string): Promise<{ blob: Blob
   return { blob, mediaType: 'image/jpeg' };
 }
 
-/** One result per table found in the file (always one here). */
+/** One result per table found in the file (the Claude API always gives one). */
 export async function readFile(call: ReadCall): Promise<ClaudeResult[]> {
+  if (reader()?.who === 'free') {
+    return readDocument(call, {
+      maxPictures: GEMMA_PICTURES, sight: GEMMA_SIGHT,
+      ask: (prompt, { images, onText, onWait }) => askGemma({ prompt, images, onText, onWait, signal: call.signal, again: call.again }),
+    });
+  }
+  if (isOffice(call.file.name)) throw new ClaudeError('Word and PowerPoint files are read by Gemma 4 only. Connect it under Data & settings, or save this file as a PDF.');
   const { key, model } = claudeSettings();
   const declared = CLAUDE_TYPES[call.file.name.split('.').pop()?.toLowerCase() ?? '']!;
   const { blob, mediaType } = declared === 'application/pdf' ? { blob: call.file as Blob, mediaType: declared } : await prepareImage(call.file, declared);
@@ -60,5 +77,6 @@ export async function readFile(call: ReadCall): Promise<ClaudeResult[]> {
 }
 
 export async function matchLines(call: { lines: LineForClaude[]; payments: PaymentForClaude[]; signal: AbortSignal }): Promise<MatchResult & { inputTokens: number; outputTokens: number }> {
+  if (reader()?.who === 'free') return matchPayments(call, { ask: (prompt) => askGemma({ prompt, signal: call.signal }) }, GEMMA_PAYMENTS);
   return matchWithClaude({ ...claudeSettings(), ...call });
 }

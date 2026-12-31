@@ -705,3 +705,16 @@ a.pill:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow-s); }
   th, td { padding: 1.4mm 2mm; }
   .row-heading td { padding-top: 2.5mm; }
 }
+
+/* Where each figure goes */
+.place-table thead th { vertical-align: top; }
+.place-table thead select { display: block; width: 100%; min-width: 11.5rem; margin: .4rem 0 0 auto; font-size: .85rem; }
+.place-table .th-sub { max-width: 15rem; margin-left: auto; white-space: normal; text-align: right; }
+.place-table td .num-input { width: 8.5rem; }
+.place-table td.unused .num-input, .place-table td.unused { color: var(--muted); }
+.place-table td.doubt .num-input { background: var(--yellow); }
+.place-table .clash { display: block; margin-top: .25rem; font-size: .8rem; font-weight: 500; white-space: nowrap; }
+
+.actions + .key-facts { margin-top: 1.1rem; }
+
+.form-grid + .actions { margin-top: 1.1rem; }

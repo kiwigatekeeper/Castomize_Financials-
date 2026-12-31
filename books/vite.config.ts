@@ -4,9 +4,10 @@ import { claudeVariant, pdfFiles } from './claude-build';
 
 /**
  * Privacy guard for the published site.
- * connect-src allows two addresses only: the site itself, to load its own PDF
- * reader, and the Claude API, used only when you press "Send to Claude". The page
- * cannot send anything anywhere else: no other fetch, no XHR, no websockets.
+ * connect-src allows three addresses only: the site itself, to load its own PDF
+ * reader; OpenRouter, for the free AI; and the Claude API. The last two are used
+ * only when you connect them and press a button that says so. The page cannot
+ * send anything anywhere else: no other fetch, no XHR, no websockets.
  * Your figures stay in your browser.
  * Only added to the production build, because the dev server needs a websocket.
  */
@@ -18,7 +19,7 @@ function privacyGuard(): Plugin {
     "style-src 'unsafe-inline'",
     'img-src data: blob:',
     'font-src data:',
-    "connect-src 'self' https://api.anthropic.com",
+    "connect-src 'self' https://openrouter.ai https://api.anthropic.com",
     "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",

@@ -4,7 +4,7 @@ import { slug } from '../import/grid';
 import { byCategory, monthly, NO_CATEGORY } from './datasets';
 import { balanceSheet, cashFlow, incomeStatement, mainPeriods, type Row } from './historical';
 import {
-  latestKpi, monthLabel, nextQuarterLabel, outlook, pipelineSummary, runway, summarise, ytdAmounts, ytdLabel, type Summary,
+  cashPace, latestKpi, monthLabel, nextQuarterLabel, outlook, pipelineSummary, revenueRunRate, runway, summarise, ytdAmounts, ytdLabel, type Summary,
 } from './management';
 
 /**
@@ -90,6 +90,13 @@ function monthPoints(ctx: Ctx, lines: PackLine[]): MetricPoint[] {
 }
 
 const ratioDec = (a: Dec, b: Dec): Dec | null => (b.isZero() ? null : a.dividedBy(b));
+
+/** Cash at the end of the last filed year, to measure how fast it has moved since. */
+export function lastFiledCash(set: HistoricalSet | null): { year: number; month: number; cash: string } | null {
+  const p = set && mainPeriods(set).filter((x) => x.endDate).at(-1);
+  const v = p && set.balanceSheet.lines.find((l) => l.role === 'asset' && /cash/i.test(l.label))?.values[p.id];
+  return p && v != null ? { year: Number(p.endDate!.slice(0, 4)), month: Number(p.endDate!.slice(5, 7)), cash: v } : null;
+}
 
 /** "Oct 2026 (open)" while the month is not closed yet, so a partial month is never mistaken for a full one. */
 const monthName = (m: { month: string; status: 'Open' | 'Closed' }) => `${monthLabel(m.month)}${m.status === 'Open' ? ' (open)' : ''}`;
@@ -258,6 +265,24 @@ export function buildMetrics(set: HistoricalSet | null, pack: ManagementPack | n
       keywords: ['runway', 'months of cash', 'how long'],
       about: `How many months the latest cash would last at the current monthly burn. ${rw.cashSource}.`,
       points: [{ period: ytdLabel(pack), months: null, value: rw.months, basis: 'Actual', page: 'Snapshot', href: '#/home' }],
+    });
+  }
+  const rate = pack && revenueRunRate(pack);
+  if (rate) {
+    add({
+      id: 'run-rate', name: 'Revenue run rate (per year)', group: KEY, unit: 'money', flow: false, href: '#/home',
+      keywords: ['run rate', 'annual run rate', 'arr', 'annualised revenue', 'pace'],
+      about: `What a full year of commercial revenue would be at the present pace: ${rate.basis}, times twelve. It is not a forecast.`,
+      points: [{ period: ytdLabel(pack), months: null, value: rate.perYear.amount, basis: 'Actual', page: 'Snapshot', href: '#/home' }],
+    });
+  }
+  const pace = pack && cashPace(pack, lastFiledCash(set));
+  if (pace) {
+    add({
+      id: 'cash-run-rate', name: 'Cash run rate (per month)', group: KEY, unit: 'money', flow: false, href: '#/home',
+      keywords: ['cash run rate', 'cash burn', 'net burn', 'cash pace', 'run rate'],
+      about: `How much the cash in the bank changes each month, ${pace.basis}. Negative means it goes down. It includes everything that went through the bank, also money raised and loans.`,
+      points: [{ period: ytdLabel(pack), months: null, value: pace.perMonth.amount, basis: 'Actual', page: 'Snapshot', href: '#/home' }],
     });
   }
   if (pack) {

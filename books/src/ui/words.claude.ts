@@ -13,12 +13,13 @@ export const words: typeof siteWords = {
   eraseAsk: 'This erases everything saved here, on all your devices.',
   reportButton: 'Download the report',
   reportNote: 'You get one file. Open it: it offers to print, and “Save as PDF” as the destination makes the PDF. Statements print upright; wide tables print sideways.',
-  sentTo: 'read by Claude, on your Claude plan',
-  importReady: () => 'Excel, CSV and PDF files are read here, in this page. Scans and photos are read by Claude on your Claude plan, after you press Send to Claude. No API key is needed.',
+  sentTo: () => 'read by Claude, on your Claude plan',
+  importFree: '',
+  importReady: () => 'Excel, CSV and PDF files are read here, in this page. Scans and photos are read by Claude on your Claude plan, after you press Read it with Claude. No API key is needed.',
   importNotReady: 'Excel, CSV and PDF files are read here, in this page.',
   withKey: null,
   matchNotReady: ['Choose a line for each payment below. Claude cannot be reached from this view to propose them.', '', ''],
-  matchSends: 'Claude receives these payments (description, date, amount) and the names of your tracker’s lines, on your Claude plan. The figures in your tracker are not sent. You can also choose every line by hand.',
+  matchSends: () => 'Claude receives these payments (description, date, amount) and the names of your tracker’s lines, on your Claude plan. The figures in your tracker are not sent. You can also choose every line by hand.',
   changeModel: null,
   openFailed: (why) => (why === 'signed out'
     ? 'Sign in to Claude to open your financials, then reload this page. Your figures are kept in your own Claude account.'

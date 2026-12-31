@@ -19,6 +19,8 @@ import { importsScreen } from './ui/screens/imports';
 import { billsScreen } from './ui/screens/bills';
 import { MENU_ORDER, mountShell } from './ui/shell';
 import { statementsScreen } from './ui/screens/statements';
+import { connectingPage } from './ui/free-ai-card';
+import { comingBack, onFreeAiChange } from './store/free-ai';
 import { ytdScreen } from './ui/screens/ytd';
 
 const ROUTES: { path: string; label: string; screen: (rerender: () => void, param: string) => HTMLElement | Promise<HTMLElement> }[] = [
@@ -136,6 +138,10 @@ window.addEventListener('beforeunload', (e) => {
 
 const unsavedPack = () => (app.dirty && app.state?.pack ? JSON.stringify(app.state.pack) : undefined);
 start((kept) => {
+  // OpenRouter sends the person back here with a code in the address.
+  if (comingBack()) { void connectingPage(root); return; }
+  // Connected in another tab: the page that waits for it carries on.
+  onFreeAiChange(() => void render());
   if (kept.hash) location.hash = kept.hash;
   Promise.all([boot(), loadFonts()])
     .then(() => {

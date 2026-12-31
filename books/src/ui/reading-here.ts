@@ -1,12 +1,17 @@
-import type { Bill } from '../domain/datasets';
+import type { Bill, TableDataset } from '../domain/datasets';
+import { ABOUTS, type About } from '../domain/figures';
+import { guessCurrency, readTable, type Grid } from '../import/any';
 import { TX_COLUMNS } from '../import/claude';
 import { openPdfFile, PdfError, textOf, type PdfFile } from '../import/pdf-file';
 import { billOf, gridOf, hasText } from '../import/pdf-tables';
-import { readStatement } from '../import/statement';
+import { lineText, readStatement, toLines, type Piece } from '../import/statement';
 import { CURRENCIES } from '../reporting/format';
 import { usualLine } from '../reporting/bills';
+import { checkSums, makeTable, yearEndOf, type PlaceTable } from '../reporting/place';
+import { aboutOf } from '../reporting/recognise';
+import { reader } from '../store/reader';
 import { app, companyName } from './app';
-import { basePending, billQueue, claudeQueue, makePending, newBill, queue, type Pending, type Unread } from './importing';
+import { basePending, billQueue, claudeQueue, makePending, newBill, placeQueue, queue, timesIn, worthPlacing, type Pending, type Unread } from './importing';
 
 /**
  * PDFs the site reads by itself, in the browser: bank and card statements, tables
@@ -15,6 +20,7 @@ import { basePending, billQueue, claudeQueue, makePending, newBill, queue, type 
  */
 
 const MAX_TEXT_PAGES = 200;
+const REPORT = /statements? of (?:financial position|(?:profit or loss and other )?comprehensive income|cash flows?|changes in equity)|balance sheet|profit (?:and|&) loss|income statement|annual report|investor (?:update|presentation|report)|management accounts/i;
 
 const trackerCurrency = () => app.state.pack?.currency || 'SGD';
 const known = (code: string | null) => (code && CURRENCIES[code] ? code : trackerCurrency());
@@ -30,8 +36,12 @@ function toCheck(fileName: string, name: string, currency: string, p: Pending): 
 
 const asStatement = (p: Pending) => Object.assign(p, { kind: 'transactions', headerRow: 0, roles: ['date', 'description', 'category', 'in', 'out', 'balance'], dayFirst: true });
 
-/** Reads one PDF and puts what was found in line to be checked. */
-export async function readPdfHere(file: File, password?: string): Promise<void> {
+/**
+ * Reads one PDF and puts what was found in line to be checked. A report whose
+ * statements do not add up when read here waits for the AI, when one is connected;
+ * `alone` reads it here all the same.
+ */
+export async function readPdfHere(file: File, password?: string, alone = false): Promise<void> {
   const wait = (why: Unread) => { claudeQueue.push({ file, status: 'waiting', why }); };
   let opened: { pdf: PdfFile; close(): void };
   try {
@@ -52,9 +62,11 @@ export async function readPdfHere(file: File, password?: string): Promise<void> 
 
     const accounts = readStatement(pages, file.name);
     const words = pages.flat().map((p) => p.s).join(' ');
+    // A report can mention invoices and hold dated lines without being either.
+    const report = REPORT.test(words) && !accounts.some((a) => a.check);
     // An invoice for hours worked also has dates and amounts, but no balance and no word "statement".
     const bill = billOf(pages, company());
-    if (accounts.length && !(bill && !accounts.some((a) => a.check) && !/statement|relev[ée]/i.test(words))) {
+    if (!report && accounts.length && !(bill && !accounts.some((a) => a.check) && !/statement|relev[ée]/i.test(words))) {
       for (const a of accounts) {
         const p = toCheck(file.name, a.title, known(a.currency), asStatement(basePending(file.name, [a.grid])));
         p.readHere = { ...here, kind: 'statement', check: a.check, left: a.left };
@@ -62,18 +74,23 @@ export async function readPdfHere(file: File, password?: string): Promise<void> 
       }
       return;
     }
-    if (bill?.own) {
+    if (!report && bill?.own) {
       const p = asStatement(basePending(file.name, [{ name: 'Invoice', rows: [[...TX_COLUMNS], [bill.bill.date, `Invoice ${bill.bill.number}`.trim(), '', bill.bill.total, '', '']] }]));
       p.document = true;
       p.readHere = { ...here, kind: 'invoice', left: 0 };
       queue.push(toCheck(file.name, `Invoice ${bill.bill.number}`.trim(), known(bill.currency), p));
       return;
     }
-    if (bill) {
+    if (!report && bill) {
       billQueue.push({ fileName: file.name, picture: await picture(pdf), bills: [withUsualLine(newBill({ ...bill.bill, currency: known(bill.currency), source: file.name }))], readHere: here });
       return;
     }
     const grid = gridOf(pages, file.name.replace(/\.[^.]+$/, ''));
+    const statements = grid ? statementsIn(pages, file) : [];
+    // Statements that add up need no AI: they are read at once and nothing is sent.
+    const sound = statements.length > 0 && statements.every((t) => { const sums = checkSums(t); return sums.length > 0 && sums.every((s) => s.ok); });
+    if (reader() && !sound && !alone && !password) { wait(grid ? 'report' : 'unclear'); return; }
+    if (statements.length) { placeQueue.push({ fileName: file.name, file, tables: statements, here: true }); return; }
     if (grid) {
       const p = makePending(file.name, [grid]);
       p.readHere = { ...here, kind: 'table', left: 0 };
@@ -84,6 +101,32 @@ export async function readPdfHere(file: File, password?: string): Promise<void> 
   } finally {
     close();
   }
+}
+
+/** The statements of a report, one per page: a page that carries on with the same one is joined to it. */
+function statementsIn(pages: Piece[][], file: File): PlaceTable[] {
+  const found: { grid: Grid; about: About; title: string; times: number }[] = [];
+  for (const page of pages) {
+    const grid = gridOf([page], '');
+    if (!grid) continue;
+    const text = toLines([page]).map(lineText);
+    const title = text.slice(0, 6).find((l) => REPORT.test(l) || /cash ?flow|financial position|income|p&l/i.test(l)) ?? '';
+    const about = aboutOf(title, grid.rows.slice(1).map((r) => String(r[0])));
+    const before = found.at(-1);
+    if (before && before.about === about && before.grid.rows[0]!.length === grid.rows[0]!.length && !title) { before.grid.rows.push(...grid.rows.slice(1)); continue; }
+    // "S$'000" can stand anywhere above the figures.
+    if (about !== 'other') found.push({ grid, about, title, times: timesIn({ name: '', rows: text.map((l) => [l]) }) });
+  }
+  return found.map(({ grid, about, times }, i) => {
+    // Numbers of notes are not figures.
+    const columns = grid.rows[0]!.map((_, c) => c).slice(1).filter((c) => !/^notes?$/i.test(String(grid.rows[0]![c]).trim()));
+    const name = ABOUTS.find(([a]) => a === about)![1];
+    const ds: TableDataset = {
+      kind: 'table', id: `d${Date.now().toString(36)}${i}${Math.random().toString(36).slice(2, 6)}`, name: found.filter((f) => f.about === about).length > 1 ? `${name}, ${i + 1}` : name,
+      currency: guessCurrency(grid), sources: [file.name], importedAt: new Date().toISOString(), about, ...readTable(grid, 0, 0, columns),
+    };
+    return makeTable(ds, { yearEnd: yearEndOf(app.state.historical), times });
+  }).filter(worthPlacing);
 }
 
 function withUsualLine(b: Bill): Bill {

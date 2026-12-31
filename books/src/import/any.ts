@@ -86,9 +86,10 @@ export function parseDate(v: Raw, dayFirst = true, excelNumbers = true): string 
 /**
  * An amount written any common way: 1,234.56 · (1,234.56) · -1234.56 · 1.234,56 ·
  * S$ 1,234.56 · 1,234.56 DR. Brackets, a minus sign or DR make it negative.
- * Returns an exact decimal text, or null when the cell is not an amount.
+ * Returns a decimal text rounded to the cent, or null when the cell is not an
+ * amount. `exact` keeps every decimal, for amounts printed in thousands or millions.
  */
-export function parseAmount(v: Raw): string | null {
+export function parseAmount(v: Raw, exact = false): string | null {
   if (typeof v === 'number') return Number.isFinite(v) ? Money.fromSpreadsheet(v).toString() : null;
   let s = cellText(v);
   if (!s || /^[-–—]$/.test(s)) return null;
@@ -111,8 +112,8 @@ export function parseAmount(v: Raw): string | null {
     s = s.replace(/\./g, ''); // 1.234.567
   }
   if (!isDecimalText(s)) return null;
-  const m = Money.of(s).round();
-  return (negative ? m.negated() : m).toString();
+  const m = negative ? Money.of(s).negated() : Money.of(s);
+  return exact ? m.amount.toString() : m.round().toString();
 }
 
 // ---------- periods (for tables) ----------
@@ -120,7 +121,8 @@ export function parseAmount(v: Raw): string | null {
 /** A heading that names a period: 2025, FY24, FY2025A, Q3 2026, Oct 2026, 2026-10, an Excel date. */
 export function isPeriodLabel(v: Raw): boolean {
   if (typeof v === 'number') return (v >= 1990 && v <= 2100) || (v >= 20000 && v <= 80000);
-  const s = cellText(v);
+  // "FY2025 S$'000" names the period and the unit of its figures.
+  const s = cellText(v).replace(/\s+(?:S\$|US\$|A\$|\$|€|£|RM|SGD|USD|EUR)(?:\s?['’]?000|\s?k|\s?m)?$/i, '');
   return /^(FY\s?)?'?(19|20)?\d{2}[A-Z]?$/i.test(s)
     || /^(H[12]|Q[1-4])[\s-]*(FY)?'?\d{2,4}$/i.test(s)
     || /^(FY)?\d{2,4}\s*(H[12]|Q[1-4])$/i.test(s)
@@ -163,6 +165,18 @@ export interface Guess {
 const filled = (row: Raw[] | undefined) => (row ?? []).filter((c) => cellText(c) !== '').length;
 
 /**
+ * Whether the numbers of a row can be Excel dates in a heading: months or years
+ * one after the other. Amounts such as 40000 and 25000 look like dates one by one.
+ */
+function datesAcross(row: Raw[]): boolean {
+  const ns = row.filter((c): c is number => typeof c === 'number' && c > 2100);
+  if (!ns.every((n) => Number.isInteger(n) && n >= 36526 && n <= 55153)) return false;
+  if (ns.length === 1) { const next = excelDateToIso(ns[0]! + 1); return next.endsWith('-01') || excelDateToIso(ns[0]!).endsWith('-01'); }
+  const steps = ns.slice(1).map((n, i) => n - ns[i]!);
+  return steps.every((s) => Math.sign(s) === Math.sign(steps[0]!) && Math.abs(s) >= 27 && Math.abs(s) <= 1100);
+}
+
+/**
  * The heading row: a row of labels followed by the longest run of data rows of
  * about the same width. Lines above the table (account name, statement date)
  * and section titles inside it are stepped over.
@@ -175,7 +189,8 @@ export function findHeaderRow(g: Grid): number {
     const row = g.rows[r] ?? [];
     const n = filled(row);
     if (n < 2) continue;
-    const labels = row.filter((c) => cellText(c) && ((typeof c === 'string' && parseAmount(c) === null && parseDate(c) === null) || isPeriodLabel(c))).length;
+    const dates = datesAcross(row);
+    const labels = row.filter((c) => cellText(c) && ((typeof c === 'string' && !/^[-–—]+$/.test(c.trim()) && parseAmount(c) === null && parseDate(c) === null) || (isPeriodLabel(c) && (typeof c !== 'number' || c <= 2100 || dates)))).length;
     if (labels < Math.max(2, n * 0.6)) continue;
     let run = 0;
     let misses = 0;
@@ -307,17 +322,19 @@ export function readTable(g: Grid, headerRow: number, labelCol: number, periodCo
   const lines: ImportedLine[] = [];
   const used = new Map<string, number>();
   let skipped = 0;
+  let under = '';
   for (const r of g.rows.slice(headerRow + 1)) {
     const label = cellText(r[labelCol]);
     if (!label) continue;
     const values: Record<string, string | null> = {};
     let any = false;
     periodCols.forEach((c, i) => { const v = parseAmount(r[c] ?? null); values[`p${i}`] = v; if (v !== null) any = true; });
-    if (!any) { skipped++; continue; }
+    // A title without figures ("Current liabilities") says what the lines below it are.
+    if (!any) { skipped++; under = label.slice(0, 60); continue; }
     const base = slug(label) || 'line';
     const n = (used.get(base) ?? 0) + 1;
     used.set(base, n);
-    lines.push({ id: n === 1 ? base : `${base}-${n}`, label, values });
+    lines.push({ id: n === 1 ? base : `${base}-${n}`, label, values, ...(under ? { under } : {}) });
   }
   return { periods, lines, skipped };
 }

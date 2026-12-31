@@ -1,16 +1,23 @@
-import { ClaudeError } from '../import/claude';
-import { openPdfFile, PdfError, piecesOf } from '../import/pdf-file';
-import type { Piece } from '../import/statement';
 import type { PictureNote, Turn } from './answer';
+import { ClaudeError } from './claude';
+import { isOffice, officePages } from './office';
+import { openPdfFile, PdfError, piecesOf } from './pdf-file';
+import type { Piece } from './statement';
 
 /**
- * Turns a PDF or a photo into pictures Claude can look at. Each picture sent
- * from a Claude page is reduced to about 1.2 megapixels, too little for the
- * small print of a scanned A4 page. So a scan is cut into strips, between two
- * lines where possible. A PDF that holds its own text gives that text as well.
+ * Turns a PDF or a photo into pictures an AI can look at. An AI reduces each
+ * picture it is given: to about 1.2 megapixels for Claude inside a Claude page,
+ * and about half of that for Gemma 4. That is too little for the small print of
+ * a scanned A4 page. So a scan is cut into strips, between two lines where
+ * possible. A PDF that holds its own text gives that text as well, and Word and
+ * PowerPoint files give only their text.
  */
 
-const PICTURE_PIXELS = 1_180_000;
+/** How many pixels of a picture are really looked at, and into how many strips a scanned page is cut. */
+export interface Sight { pixels: number; scanParts: number }
+export const CLAUDE_SIGHT: Sight = { pixels: 1_180_000, scanParts: 2 };
+/** 280 pieces of 48 by 48 pixels, what Gemma 4 uses unless told otherwise. */
+export const GEMMA_SIGHT: Sight = { pixels: 640_000, scanParts: 4 };
 const LOOK_PIXELS = 420_000;
 export const MAX_PAGES = 60;
 /** Below this, a page's "text" is a stamp or a page number on a scan. */
@@ -33,8 +40,15 @@ export interface Source {
   close(): void;
 }
 
-export async function openSource(file: File, signal: AbortSignal): Promise<Source> {
-  return file.name.toLowerCase().endsWith('.pdf') ? openPdf(file, signal) : openPhoto(file);
+export async function openSource(file: File, signal: AbortSignal, sight: Sight): Promise<Source> {
+  if (isOffice(file.name)) return openOffice(file);
+  return file.name.toLowerCase().endsWith('.pdf') ? openPdf(file, signal, sight) : openPhoto(file, sight);
+}
+
+async function openOffice(file: File): Promise<Source> {
+  const pages = officePages(new Uint8Array(await file.arrayBuffer()), file.name);
+  if (pages.length > MAX_PAGES) throw new ClaudeError(`This file has ${pages.length} parts, and ${MAX_PAGES} can be read in one go. Split it into smaller files.`);
+  return { pageCount: pages.length, scans: [], look: async () => new Blob(), read: async (n) => ({ number: n, text: pages[n - 1] ?? '', pictures: [] }), close: () => undefined };
 }
 
 // ---------- pictures ----------
@@ -130,7 +144,7 @@ async function strips(page: HTMLCanvasElement, number: number, parts: number): P
 
 // ---------- a photo ----------
 
-async function openPhoto(file: File): Promise<Source> {
+async function openPhoto(file: File, sight: Sight): Promise<Source> {
   let photo: ImageBitmap;
   try { photo = await createImageBitmap(file); } catch { throw new ClaudeError('This picture could not be opened. Save it as a JPEG or PNG and try again.'); }
   const draw = (pixels: number): HTMLCanvasElement => {
@@ -145,8 +159,9 @@ async function openPhoto(file: File): Promise<Source> {
     scans: [1],
     look: async () => { const c = draw(LOOK_PIXELS); const b = await jpeg(c); release(c); return b; },
     read: async (_, turn) => {
-      const full = turned(draw(3 * PICTURE_PIXELS), turn);
-      const parts = Math.min(3, Math.max(1, Math.round((full.width * full.height) / PICTURE_PIXELS)));
+      const most = sight.scanParts + 1;
+      const full = turned(draw(most * sight.pixels), turn);
+      const parts = Math.min(most, Math.max(1, Math.round((full.width * full.height) / sight.pixels)));
       const pictures = await strips(full, 1, parts);
       release(full);
       return { number: 1, text: null, pictures };
@@ -184,7 +199,7 @@ export function layOut(items: Piece[]): string {
   }).join('\n');
 }
 
-async function openPdf(file: File, signal: AbortSignal): Promise<Source> {
+async function openPdf(file: File, signal: AbortSignal, sight: Sight): Promise<Source> {
   let opened: Awaited<ReturnType<typeof openPdfFile>>;
   try {
     opened = await openPdfFile(file);
@@ -233,8 +248,8 @@ async function openPdf(file: File, signal: AbortSignal): Promise<Source> {
     look: async (n) => { const c = await draw(n, LOOK_PIXELS); const b = await jpeg(c); release(c); return b; },
     read: async (n, turn) => {
       const text = texts.get(n) ?? null;
-      const parts = text ? 1 : 2;
-      const canvas = turned(await draw(n, parts * PICTURE_PIXELS), turn);
+      const parts = text ? 1 : sight.scanParts;
+      const canvas = turned(await draw(n, parts * sight.pixels), turn);
       const pictures = await strips(canvas, n, parts);
       release(canvas);
       return { number: n, text, pictures };
