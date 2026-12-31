@@ -3,7 +3,7 @@ node_modules/
 dist/
 dist-claude/
 
-# ---- Your company's data never goes to GitHub ----
+# ---- Original documents and backups never go to GitHub; the approved figures are in figures.json ----
 private/
 *.xlsx
 *.xlsm

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0 · the figures are public
+
+- **No password, no private link.** Everyone who opens the site sees the published figures, for reading only. The owner asked for it, knowing that a public repository keeps every version.
+- A private link made with 0.18.0 still opens the site.
+- `tools/publish-figures.ts` writes `figures.json`, now in clear.
+
 ## 0.18.0 · a private link instead of a password
 
 - **Nothing to create, nothing to type.** The figures open with a private link; the device remembers it, so the plain address then works too. *Data & settings* has *Copy the private link* and *Forget the link*.

@@ -54,3 +54,6 @@ The code that reads files with OpenRouter or an API key is no longer part of any
 
 ## 017 · A private link instead of a password (changes 016)
 The owner found the password useless: one more thing to create, keep and pass on. The figures still cannot be left readable on a public site, so the secret moved into the link (24 characters, about 119 bits, after `#`, which is never sent to a server). The encryption is the one of 016. The link is made by the tool that publishes, so whoever publishes knows it. **Trade-off:** a link is easier to forward than a password, and stays in browser histories; replacing it is one command.
+
+## 018 · Figures in clear (replaces 016 and 017)
+The owner wants the site open to everyone, without a password or a private link, and confirmed it after being told that directors' pay, loans and losses become readable by anyone and stay in the repository's history. The encryption was removed rather than left unused; it is in the history (0.17.0 and 0.18.0) if it is wanted again. **Trade-off:** publishing cannot be taken back, so figures are shown for approval before each update.

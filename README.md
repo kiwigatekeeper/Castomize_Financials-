@@ -1,18 +1,16 @@
 # 📒 Financials
 
-**Your company's financials and investor numbers, on a website that only people with the private link can read.**
+**Your company's financials and investor numbers, on a public website.**
 
-Documents (financial statements, bank statements, investor decks, workbooks) are given to Claude in a chat. Claude reads them, shows the figures for approval, and publishes them here, locked. Colleagues and investors open the private link, and read, search and export. Every total is added up again by the app, which says where the numbers disagree.
+Documents (financial statements, bank statements, investor decks, workbooks) are given to Claude in a chat. Claude reads them, shows the figures for approval, and publishes them here. Colleagues and investors open the site, and read, search and export. Every total is added up again by the app, which says where the numbers disagree.
 
 ---
 
-## 🔒 How the figures are protected
+## 👀 What is public
 
-1. **The repository and the site are public, the figures are not readable.** They are published in one file, `figures.json`, encrypted (AES-256). Without the private link it is noise.
-2. **The private link opens them.** The key is the part after `#`, which browsers never send to the server. The first time, the device remembers it; after that the plain address works too.
-3. **The page talks to nobody.** Its security policy blocks every request except to the site itself. Spreadsheets, PDFs and backups are ignored by Git.
-
-> Everyone with the link sees everything on the site. To take access away, publish again with a new link (`--new-link`). The history of a public repository keeps older locked files, so someone who kept an old link could still open the figures of that time.
+1. **The published figures are public.** They are in `figures.json`, next to the page, and anyone who opens the site or this repository can read them. The history of the repository keeps every published version.
+2. **Only what was approved goes in.** Spreadsheets, PDFs and backups are ignored by Git.
+3. **The page talks to nobody.** Its security policy blocks every request except to the site itself, and visitors can only read.
 
 ---
 
@@ -35,8 +33,7 @@ npm run build    # creates dist/index.html, the whole site in one file
 The site is `index.html` with `figures.json` next to it. To publish figures from a backup file:
 
 ```bash
-node tools/lock-figures.ts financials-backup.json ../figures.json                                  # the link stays the same
-node tools/lock-figures.ts financials-backup.json ../figures.json --new-link link.txt SITE-ADDRESS  # first time, or a new link
+node tools/publish-figures.ts financials-backup.json ../figures.json
 ```
 
 ---
@@ -61,7 +58,7 @@ Before each commit, look at the **Source Control** panel: you should never see `
 
 ### Optional: publish as a website
 
-GitHub Pages is free only for **public** repositories. Publishing is safe because the figures in it are locked, but your code becomes public. If you want it:
+GitHub Pages is free only for **public** repositories. Publishing is safe only if the figures in `figures.json` may be read by anyone; your code becomes public too. If you want it:
 
 1. Make the repository public (Settings → General → Danger Zone).
 2. Settings → Pages → Source: **GitHub Actions**.
@@ -83,7 +80,7 @@ GitHub Pages is free only for **public** repositories. Publishing is safe becaus
 | **Bills & receipts** | What you bought, what is still to pay, the bank payment behind each document, and the payments with no document. |
 | **Ledger** | Double-entry books: opening balances from the last balance sheet, journals, trial balance. |
 | **Health** | Every check the app can run on its own: ✓ passed, i note, ! to check, ✕ problem. |
-| **Data & settings** | The documents behind the figures, the updates, a backup, and forgetting the link on this device. Before the first publication: restore and settings. |
+| **Data & settings** | The documents behind the figures, the updates, and a backup. Before the first publication: restore and settings. |
 
 Published figures are for reading only. Before anything is published, the site shows what this browser has saved, and that can still be edited.
 
@@ -101,8 +98,8 @@ Published figures are for reading only. Before anything is published, the site s
 src/domain/      money (exact decimals), accounts, journals, opening balances, trial balance
 src/import/      the .xlsx reader and the two workbook importers (they find rows by label)
 src/reporting/   statements, YTD, outlook, tracker, pipeline, runway, health checks
-src/store/       the lock and the published figures, local database (IndexedDB), backups
-tools/           lock-figures.ts, which writes figures.json
+src/store/       the published figures, local database (IndexedDB), backups
+tools/           publish-figures.ts, which writes figures.json
 src/ui/          screens and components
 tests/           unit tests (invented numbers only) + a private test for your own files
 docs/            accounting rules, design decisions, import guide, roadmap

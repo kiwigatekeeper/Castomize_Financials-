@@ -1,17 +1,1168 @@
 {
- "format": "financials-figures",
- "v": 1,
- "lock": {
-  "v": 1,
-  "salt": "6F5tfmRbWAuCF16+Z0UfYw==",
-  "iv": "zYNWQQe5UPOvDa9W",
-  "pub": "BAG9hCyoN7u/5UPwW+9x6mfx5QxVG9gsG+SXlwqBTX8hl3/qXJOBUs+NdQlN7mtkr5Xi+ahm7Agu+Q6+1C9S6Ms=",
-  "key": "QjgimPdaMxfaRudhYLEmndq+KiHlMgsEY3SHi76q7x4emT7yDA7yLNc0MBw/1WwuHwtXdVzp6rg23l7xfs6NuJgmsvCTlMDdbNhBMtGW61E3gS+bvSME4JUl0c7Tzu1xF1VpAA+Ou6kHeRLnWBSDGAa4QS4bIXW3l+jJ1SDdg07OBDFzys/BLxUSCJfys51x3iuZkIZvDTcPrw=="
+ "format": "books-backup",
+ "formatVersion": 1,
+ "exportedAt": "2026-12-31T08:25:15.579Z",
+ "state": {
+  "formatVersion": 1,
+  "settings": {
+   "negativeStyle": "parens",
+   "tableDecimals": 0,
+   "lockDate": null
+  },
+  "historical": {
+   "kind": "historical",
+   "sourceName": "Financial statements 2023, 2024 and 2025 (unaudited)",
+   "importedAt": "2026-12-31T08:10:51.135Z",
+   "company": "Castomize Technologies Pte. Ltd.",
+   "currency": "SGD",
+   "periods": [
+    {
+     "id": "fy2023",
+     "label": "FY2023",
+     "basis": "Reported",
+     "months": 15,
+     "endDate": "2023-12-31"
+    },
+    {
+     "id": "fy2024-first",
+     "label": "FY2024",
+     "basis": "First reported",
+     "months": 12,
+     "endDate": "2024-12-31"
+    },
+    {
+     "id": "fy2024-restated",
+     "label": "FY2024",
+     "basis": "Restated",
+     "months": 12,
+     "endDate": "2024-12-31"
+    },
+    {
+     "id": "fy2025",
+     "label": "FY2025",
+     "basis": "Reported",
+     "months": 12,
+     "endDate": "2025-12-31"
+    }
+   ],
+   "detail": [
+    {
+     "id": "revenue",
+     "label": "Revenue",
+     "category": "Revenue",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "3500.00",
+      "fy2024-restated": "3500.00",
+      "fy2025": "95963.00"
+     }
+    },
+    {
+     "id": "grant-received",
+     "label": "Grant received",
+     "category": "Government grants",
+     "values": {
+      "fy2023": "65801.00",
+      "fy2024-first": "409313.00",
+      "fy2024-restated": "409313.00",
+      "fy2025": "141639.00"
+     }
+    },
+    {
+     "id": "bank-interest-and-reward",
+     "label": "Bank interest and reward",
+     "category": "Interest income",
+     "values": {
+      "fy2023": "100.00",
+      "fy2024-first": "34.00",
+      "fy2024-restated": "34.00",
+      "fy2025": "307.00"
+     }
+    },
+    {
+     "id": "foreign-exchange-gains-losses",
+     "label": "Foreign exchange gains / (losses)",
+     "category": "FX gain / (loss), net",
+     "values": {
+      "fy2023": "101.00",
+      "fy2024-first": "-490.00",
+      "fy2024-restated": "-490.00",
+      "fy2025": "2850.00"
+     }
+    },
+    {
+     "id": "other-income",
+     "label": "Other income",
+     "category": "Other income",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "110.00",
+      "fy2024-restated": "110.00",
+      "fy2025": "2002.00"
+     }
+    },
+    {
+     "id": "rounding-in-the-printed-total-of-other-income",
+     "label": "Rounding in the printed total of other income",
+     "category": "Other income",
+     "values": {
+      "fy2023": null,
+      "fy2024-first": null,
+      "fy2024-restated": null,
+      "fy2025": "-3.00"
+     }
+    },
+    {
+     "id": "cost-of-sales",
+     "label": "Cost of sales",
+     "category": "Cost of sales",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "0.00",
+      "fy2024-restated": "0.00",
+      "fy2025": "-24264.00"
+     }
+    },
+    {
+     "id": "wages-internship",
+     "label": "Wages (internship)",
+     "category": "Staff costs",
+     "values": {
+      "fy2023": "-23309.00",
+      "fy2024-first": "-215030.00",
+      "fy2024-restated": "-215030.00",
+      "fy2025": "-276962.00"
+     }
+    },
+    {
+     "id": "directors-remuneration",
+     "label": "Directors' remuneration",
+     "category": "Staff costs",
+     "values": {
+      "fy2023": "-16675.00",
+      "fy2024-first": "-85705.00",
+      "fy2024-restated": "-85705.00",
+      "fy2025": "-74547.00"
+     }
+    },
+    {
+     "id": "central-provident-fund",
+     "label": "Central Provident Fund",
+     "category": "Staff costs",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "-7408.00",
+      "fy2024-restated": "-7408.00",
+      "fy2025": "-59614.00"
+     }
+    },
+    {
+     "id": "staff-s-training-fees",
+     "label": "Staff's training fees",
+     "category": "Staff costs",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "0.00",
+      "fy2024-restated": "0.00",
+      "fy2025": "-500.00"
+     }
+    },
+    {
+     "id": "research-fees",
+     "label": "Research fees",
+     "category": "Research & development",
+     "values": {
+      "fy2023": "-21557.00",
+      "fy2024-first": "-163585.00",
+      "fy2024-restated": "-112535.00",
+      "fy2025": "-30184.00"
+     }
+    },
+    {
+     "id": "equipment-expense",
+     "label": "Equipment expense",
+     "category": "Research & development",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "-12943.00",
+      "fy2024-restated": "-12943.00",
+      "fy2025": "0.00"
+     }
+    },
+    {
+     "id": "rental",
+     "label": "Rental",
+     "category": "Rent & utilities",
+     "values": {
+      "fy2023": "-1296.00",
+      "fy2024-first": "-4886.00",
+      "fy2024-restated": "-4886.00",
+      "fy2025": "-28083.00"
+     }
+    },
+    {
+     "id": "utilities",
+     "label": "Utilities",
+     "category": "Rent & utilities",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "0.00",
+      "fy2024-restated": "0.00",
+      "fy2025": "-1510.00"
+     }
+    },
+    {
+     "id": "legal-and-professional-fees",
+     "label": "Legal and professional fees",
+     "category": "Professional & corporate fees",
+     "values": {
+      "fy2023": "-4896.00",
+      "fy2024-first": "-23952.00",
+      "fy2024-restated": "-23952.00",
+      "fy2025": "-4729.00"
+     }
+    },
+    {
+     "id": "accounting-fees",
+     "label": "Accounting fees",
+     "category": "Professional & corporate fees",
+     "values": {
+      "fy2023": "-988.00",
+      "fy2024-first": "-988.00",
+      "fy2024-restated": "-988.00",
+      "fy2025": "-1188.00"
+     }
+    },
+    {
+     "id": "compilation-fees",
+     "label": "Compilation fees",
+     "category": "Professional & corporate fees",
+     "values": {
+      "fy2023": "-488.00",
+      "fy2024-first": "-488.00",
+      "fy2024-restated": "-488.00",
+      "fy2025": "-488.00"
+     }
+    },
+    {
+     "id": "secretarial-fees",
+     "label": "Secretarial fees",
+     "category": "Professional & corporate fees",
+     "values": {
+      "fy2023": "-1432.00",
+      "fy2024-first": "-598.00",
+      "fy2024-restated": "-598.00",
+      "fy2025": "-598.00"
+     }
+    },
+    {
+     "id": "filing-fees",
+     "label": "Filing fees",
+     "category": "Professional & corporate fees",
+     "values": {
+      "fy2023": "-86.00",
+      "fy2024-first": "-60.00",
+      "fy2024-restated": "-60.00",
+      "fy2025": "-60.00"
+     }
+    },
+    {
+     "id": "taxation-fees",
+     "label": "Taxation fees",
+     "category": "Professional & corporate fees",
+     "values": {
+      "fy2023": "-400.00",
+      "fy2024-first": "400.00",
+      "fy2024-restated": "400.00",
+      "fy2025": "0.00"
+     }
+    },
+    {
+     "id": "consulting-fees",
+     "label": "Consulting fees",
+     "category": "Professional & corporate fees",
+     "values": {
+      "fy2023": "-5400.00",
+      "fy2024-first": "0.00",
+      "fy2024-restated": "0.00",
+      "fy2025": "0.00"
+     }
+    },
+    {
+     "id": "travelling-expense",
+     "label": "Travelling expense",
+     "category": "Sales, marketing & travel",
+     "values": {
+      "fy2023": "-11214.00",
+      "fy2024-first": "-37500.00",
+      "fy2024-restated": "-37500.00",
+      "fy2025": "-6830.00"
+     }
+    },
+    {
+     "id": "accommodation",
+     "label": "Accommodation",
+     "category": "Sales, marketing & travel",
+     "values": {
+      "fy2023": "-2564.00",
+      "fy2024-first": "0.00",
+      "fy2024-restated": "0.00",
+      "fy2025": "0.00"
+     }
+    },
+    {
+     "id": "transportation",
+     "label": "Transportation",
+     "category": "Sales, marketing & travel",
+     "values": {
+      "fy2023": "-83.00",
+      "fy2024-first": "-99.00",
+      "fy2024-restated": "-99.00",
+      "fy2025": "-1321.00"
+     }
+    },
+    {
+     "id": "marketing-expense",
+     "label": "Marketing expense",
+     "category": "Sales, marketing & travel",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "-2778.00",
+      "fy2024-restated": "-2778.00",
+      "fy2025": "-3772.00"
+     }
+    },
+    {
+     "id": "exhibition-and-program-fees",
+     "label": "Exhibition and program fees",
+     "category": "Sales, marketing & travel",
+     "values": {
+      "fy2023": "-6410.00",
+      "fy2024-first": "0.00",
+      "fy2024-restated": "0.00",
+      "fy2025": "0.00"
+     }
+    },
+    {
+     "id": "entertainment",
+     "label": "Entertainment",
+     "category": "Sales, marketing & travel",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "0.00",
+      "fy2024-restated": "0.00",
+      "fy2025": "-34.00"
+     }
+    },
+    {
+     "id": "subscription-fees",
+     "label": "Subscription fees",
+     "category": "Other G&A",
+     "values": {
+      "fy2023": "-4.00",
+      "fy2024-first": "-1740.00",
+      "fy2024-restated": "-1740.00",
+      "fy2025": "-11396.00"
+     }
+    },
+    {
+     "id": "postage-and-shipping",
+     "label": "Postage and shipping",
+     "category": "Other G&A",
+     "values": {
+      "fy2023": "-188.00",
+      "fy2024-first": "-9535.00",
+      "fy2024-restated": "-9535.00",
+      "fy2025": "-1338.00"
+     }
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance",
+     "category": "Other G&A",
+     "values": {
+      "fy2023": "-540.00",
+      "fy2024-first": "-10805.00",
+      "fy2024-restated": "-10805.00",
+      "fy2025": "0.00"
+     }
+    },
+    {
+     "id": "office-expenses",
+     "label": "Office expenses",
+     "category": "Other G&A",
+     "values": {
+      "fy2023": "-320.00",
+      "fy2024-first": "-5135.00",
+      "fy2024-restated": "-5135.00",
+      "fy2025": "-345.00"
+     }
+    },
+    {
+     "id": "it-and-software-expenses",
+     "label": "IT and software expenses",
+     "category": "Other G&A",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "-364.00",
+      "fy2024-restated": "-364.00",
+      "fy2025": "-527.00"
+     }
+    },
+    {
+     "id": "bank-charges",
+     "label": "Bank charges",
+     "category": "Other G&A",
+     "values": {
+      "fy2023": "-42.00",
+      "fy2024-first": "-71.00",
+      "fy2024-restated": "-71.00",
+      "fy2025": "-483.00"
+     }
+    },
+    {
+     "id": "domain-fees",
+     "label": "Domain fees",
+     "category": "Other G&A",
+     "values": {
+      "fy2023": "-235.00",
+      "fy2024-first": "-43.00",
+      "fy2024-restated": "-43.00",
+      "fy2025": "-202.00"
+     }
+    },
+    {
+     "id": "depreciation",
+     "label": "Depreciation",
+     "category": "Depreciation & amortisation",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "0.00",
+      "fy2024-restated": "-6855.00",
+      "fy2025": "-7012.00"
+     }
+    },
+    {
+     "id": "amortisation-of-leasehold-improvements",
+     "label": "Amortisation of leasehold improvements",
+     "category": "Depreciation & amortisation",
+     "values": {
+      "fy2023": "0.00",
+      "fy2024-first": "0.00",
+      "fy2024-restated": "0.00",
+      "fy2025": "-1744.00"
+     }
+    }
+   ],
+   "filedPbt": {
+    "fy2023": "-32125.00",
+    "fy2024-first": "-170846.00",
+    "fy2024-restated": "-126651.00",
+    "fy2025": "-294973.00"
+   },
+   "incomeStatementStated": {
+    "revenue": {
+     "fy2023": "0.00",
+     "fy2024-first": "3500.00",
+     "fy2024-restated": "3500.00",
+     "fy2025": "95963.00"
+    },
+    "cost-of-sales": {
+     "fy2023": "0.00",
+     "fy2024-first": "0.00",
+     "fy2024-restated": "0.00",
+     "fy2025": "-24264.00"
+    },
+    "gross-profit": {
+     "fy2023": "0.00",
+     "fy2024-first": "3500.00",
+     "fy2024-restated": "3500.00",
+     "fy2025": "71699.00"
+    },
+    "profit-loss-before-tax": {
+     "fy2023": "-32125.00",
+     "fy2024-first": "-170846.00",
+     "fy2024-restated": "-126651.00",
+     "fy2025": "-294973.00"
+    },
+    "income-tax-expense": {
+     "fy2023": "0.00",
+     "fy2024-first": "0.00",
+     "fy2024-restated": "0.00",
+     "fy2025": "0.00"
+    },
+    "net-income-loss": {
+     "fy2023": "-32125.00",
+     "fy2024-first": "-170846.00",
+     "fy2024-restated": "-126651.00",
+     "fy2025": "-294973.00"
+    }
+   },
+   "balanceSheet": {
+    "lines": [
+     {
+      "id": "cash-and-cash-equivalents",
+      "label": "Cash and cash equivalents",
+      "role": "asset",
+      "group": "current",
+      "values": {
+       "fy2023": "352181.00",
+       "fy2024-first": "180368.00",
+       "fy2024-restated": "180368.00",
+       "fy2025": "5.00"
+      }
+     },
+     {
+      "id": "trade-receivables",
+      "label": "Trade receivables",
+      "role": "asset",
+      "group": "current",
+      "values": {
+       "fy2023": "0.00",
+       "fy2024-first": "3500.00",
+       "fy2024-restated": "3500.00",
+       "fy2025": "3500.00"
+      }
+     },
+     {
+      "id": "deposits-and-prepayments",
+      "label": "Deposits and prepayments",
+      "role": "asset",
+      "group": "current",
+      "values": {
+       "fy2023": "658.00",
+       "fy2024-first": "0.00",
+       "fy2024-restated": "0.00",
+       "fy2025": "4000.00"
+      }
+     },
+     {
+      "id": "amount-due-from-shareholders",
+      "label": "Amount due from shareholders",
+      "role": "asset",
+      "group": "current",
+      "values": {
+       "fy2023": "100.00",
+       "fy2024-first": "100.00",
+       "fy2024-restated": "100.00",
+       "fy2025": "100.00"
+      }
+     },
+     {
+      "id": "plant-and-equipment-net",
+      "label": "Plant and equipment, net",
+      "role": "asset",
+      "group": "non-current",
+      "values": {
+       "fy2023": "0.00",
+       "fy2024-first": "0.00",
+       "fy2024-restated": "59944.00",
+       "fy2025": "61480.00"
+      }
+     },
+     {
+      "id": "amount-due-to-investors",
+      "label": "Amount due to investors",
+      "role": "liability",
+      "group": "current",
+      "values": {
+       "fy2023": "340912.00",
+       "fy2024-first": "342683.00",
+       "fy2024-restated": "342683.00",
+       "fy2025": "416581.00"
+      }
+     },
+     {
+      "id": "amount-due-to-directors",
+      "label": "Amount due to directors",
+      "role": "liability",
+      "group": "current",
+      "values": {
+       "fy2023": "42096.00",
+       "fy2024-first": "42680.00",
+       "fy2024-restated": "42680.00",
+       "fy2025": "57580.00"
+      }
+     },
+     {
+      "id": "loan-from-third-party",
+      "label": "Loan from third party",
+      "role": "liability",
+      "group": "current",
+      "values": {
+       "fy2023": "0.00",
+       "fy2024-first": "0.00",
+       "fy2024-restated": "0.00",
+       "fy2025": "26637.00"
+      }
+     },
+     {
+      "id": "other-creditors",
+      "label": "Other creditors",
+      "role": "liability",
+      "group": "current",
+      "values": {
+       "fy2023": "80.00",
+       "fy2024-first": "0.00",
+       "fy2024-restated": "0.00",
+       "fy2025": "4511.00"
+      }
+     },
+     {
+      "id": "accruals",
+      "label": "Accruals",
+      "role": "liability",
+      "group": "current",
+      "values": {
+       "fy2023": "1876.00",
+       "fy2024-first": "1476.00",
+       "fy2024-restated": "1476.00",
+       "fy2025": "1676.00"
+      }
+     },
+     {
+      "id": "share-capital",
+      "label": "Share capital",
+      "role": "equity",
+      "values": {
+       "fy2023": "100.00",
+       "fy2024-first": "100.00",
+       "fy2024-restated": "100.00",
+       "fy2025": "100.00"
+      }
+     },
+     {
+      "id": "accumulated-losses",
+      "label": "Accumulated losses",
+      "role": "equity",
+      "values": {
+       "fy2023": "-32125.00",
+       "fy2024-first": "-202971.00",
+       "fy2024-restated": "-143027.00",
+       "fy2025": "-438000.00"
+      }
+     }
+    ],
+    "stated": {
+     "total-current-assets": {
+      "fy2023": "352939.00",
+      "fy2024-first": "183968.00",
+      "fy2024-restated": "183968.00",
+      "fy2025": "7605.00"
+     },
+     "total-non-current-assets": {
+      "fy2023": null,
+      "fy2024-first": null,
+      "fy2024-restated": "59944.00",
+      "fy2025": "61480.00"
+     },
+     "total-assets": {
+      "fy2023": "352939.00",
+      "fy2024-first": "183968.00",
+      "fy2024-restated": "243912.00",
+      "fy2025": "69085.00"
+     },
+     "total-current-liabilities": {
+      "fy2023": "384964.00",
+      "fy2024-first": "386839.00",
+      "fy2024-restated": "386839.00",
+      "fy2025": "506985.00"
+     },
+     "total-liabilities": {
+      "fy2023": "384964.00",
+      "fy2024-first": "386839.00",
+      "fy2024-restated": "386839.00",
+      "fy2025": "506985.00"
+     },
+     "total-equity": {
+      "fy2023": "-32025.00",
+      "fy2024-first": "-202871.00",
+      "fy2024-restated": "-142927.00",
+      "fy2025": "-437900.00"
+     },
+     "total-liabilities-and-equity": {
+      "fy2023": "352939.00",
+      "fy2024-first": "183968.00",
+      "fy2024-restated": "243912.00",
+      "fy2025": "69085.00"
+     }
+    }
+   },
+   "cashFlow": {
+    "lines": [
+     {
+      "id": "loss-before-tax",
+      "label": "Loss before tax",
+      "section": "operating",
+      "values": {
+       "fy2023": "-32125.00",
+       "fy2024-first": "-170846.00",
+       "fy2024-restated": "-126651.00",
+       "fy2025": "-294973.00"
+      }
+     },
+     {
+      "id": "depreciation-and-amortisation",
+      "label": "Depreciation and amortisation",
+      "section": "operating",
+      "values": {
+       "fy2023": "0.00",
+       "fy2024-first": "0.00",
+       "fy2024-restated": "6855.00",
+       "fy2025": "8756.00"
+      }
+     },
+     {
+      "id": "unrealised-exchange-difference",
+      "label": "Unrealised exchange difference",
+      "section": "operating",
+      "values": {
+       "fy2023": "-101.00",
+       "fy2024-first": "490.00",
+       "fy2024-restated": "490.00",
+       "fy2025": "-2850.00"
+      }
+     },
+     {
+      "id": "change-in-trade-and-other-receivables",
+      "label": "Change in trade and other receivables",
+      "section": "operating",
+      "values": {
+       "fy2023": "-658.00",
+       "fy2024-first": "-2843.00",
+       "fy2024-restated": "-2842.00",
+       "fy2025": "-4000.00"
+      }
+     },
+     {
+      "id": "change-in-other-payables-including-investors",
+      "label": "Change in other payables, including investors",
+      "section": "operating",
+      "values": {
+       "fy2023": "345145.00",
+       "fy2024-first": "-480.00",
+       "fy2024-restated": "103.00",
+       "fy2025": "81847.00"
+      }
+     },
+     {
+      "id": "change-in-amount-due-to-directors",
+      "label": "Change in amount due to directors",
+      "section": "operating",
+      "values": {
+       "fy2023": "42096.00",
+       "fy2024-first": "584.00",
+       "fy2024-restated": "0.00",
+       "fy2025": "14900.00"
+      }
+     },
+     {
+      "id": "purchase-of-plant-and-equipment",
+      "label": "Purchase of plant and equipment",
+      "section": "investing",
+      "values": {
+       "fy2023": "0.00",
+       "fy2024-first": "0.00",
+       "fy2024-restated": "-51050.00",
+       "fy2025": "-10293.00"
+      }
+     },
+     {
+      "id": "loan-from-third-party",
+      "label": "Loan from third party",
+      "section": "financing",
+      "values": {
+       "fy2023": "0.00",
+       "fy2024-first": "0.00",
+       "fy2024-restated": "0.00",
+       "fy2025": "26637.00"
+      }
+     },
+     {
+      "id": "issuance-of-ordinary-shares",
+      "label": "Issuance of ordinary shares",
+      "section": "financing",
+      "values": {
+       "fy2023": "100.00",
+       "fy2024-first": "0.00",
+       "fy2024-restated": "0.00",
+       "fy2025": "0.00"
+      }
+     },
+     {
+      "id": "amount-due-from-shareholders",
+      "label": "Amount due from shareholders",
+      "section": "financing",
+      "values": {
+       "fy2023": "-100.00",
+       "fy2024-first": "0.00",
+       "fy2024-restated": "0.00",
+       "fy2025": "0.00"
+      }
+     },
+     {
+      "id": "effect-of-exchange-rates-on-cash",
+      "label": "Effect of exchange rates on cash",
+      "section": "exchange",
+      "values": {
+       "fy2023": "-2176.00",
+       "fy2024-first": "1282.00",
+       "fy2024-restated": "1282.00",
+       "fy2025": "-387.00"
+      }
+     }
+    ],
+    "stated": {
+     "cash-flow-from-operating-activities": {
+      "fy2023": "354357.00",
+      "fy2024-first": "-173095.00",
+      "fy2024-restated": "-122045.00",
+      "fy2025": "-196320.00"
+     },
+     "net-change-in-cash": {
+      "fy2023": "354357.00",
+      "fy2024-first": "-173095.00",
+      "fy2024-restated": "-173095.00",
+      "fy2025": "-179976.00"
+     },
+     "opening-cash": {
+      "fy2023": "0.00",
+      "fy2024-first": "352181.00",
+      "fy2024-restated": "352181.00",
+      "fy2025": "180368.00"
+     }
+    }
+   },
+   "flags": [
+    {
+     "code": "N1",
+     "title": "FY2024 was restated in the FY2025 accounts",
+     "what": "Equipment of S$51,050 bought in 2024 was first counted as a research cost. It is now an asset, with S$6,855 of depreciation. The 2024 loss goes from S$170,846 to S$126,651. The site shows the restated year; both can be compared above.",
+     "amount": "44195.00",
+     "source": "FY2025 statements, note 17, and FY2024 statements"
+    },
+    {
+     "code": "N2",
+     "title": "Equipment bought in 2023 was added to the balance sheet too",
+     "what": "Equipment of S$17,499 less S$1,750 of depreciation (S$15,749) is counted from 1 January 2024. The FY2023 column is shown as it was reported, without it.",
+     "amount": "15749.00",
+     "source": "FY2025 statements, note 5"
+    }
+   ],
+   "warnings": []
+  },
+  "pack": null,
+  "packImported": null,
+  "chart": [
+   {
+    "code": "1000",
+    "name": "Bank – operating account",
+    "type": "BANK"
+   },
+   {
+    "code": "1100",
+    "name": "Accounts receivable",
+    "type": "CURRENT_ASSET",
+    "systemKey": "AR"
+   },
+   {
+    "code": "1200",
+    "name": "Prepayments and deposits",
+    "type": "PREPAYMENT"
+   },
+   {
+    "code": "1300",
+    "name": "Amount due from shareholders",
+    "type": "CURRENT_ASSET"
+   },
+   {
+    "code": "1500",
+    "name": "Plant and equipment",
+    "type": "FIXED_ASSET"
+   },
+   {
+    "code": "1510",
+    "name": "Accumulated depreciation – plant and equipment",
+    "type": "FIXED_ASSET"
+   },
+   {
+    "code": "2000",
+    "name": "Accounts payable",
+    "type": "CURRENT_LIABILITY",
+    "systemKey": "AP"
+   },
+   {
+    "code": "2100",
+    "name": "Other creditors",
+    "type": "CURRENT_LIABILITY"
+   },
+   {
+    "code": "2150",
+    "name": "Accruals",
+    "type": "CURRENT_LIABILITY"
+   },
+   {
+    "code": "2200",
+    "name": "GST payable",
+    "type": "CURRENT_LIABILITY",
+    "systemKey": "GST"
+   },
+   {
+    "code": "2300",
+    "name": "Amounts due to investors",
+    "type": "CURRENT_LIABILITY",
+    "note": "Can be in a foreign currency: keep the original amount and rate"
+   },
+   {
+    "code": "2400",
+    "name": "Amounts due to directors",
+    "type": "CURRENT_LIABILITY"
+   },
+   {
+    "code": "2500",
+    "name": "Loan from third party",
+    "type": "CURRENT_LIABILITY"
+   },
+   {
+    "code": "2600",
+    "name": "Convertible notes / SAFEs",
+    "type": "LIABILITY",
+    "note": "Classification depends on the terms: accountant to confirm"
+   },
+   {
+    "code": "2700",
+    "name": "Deferred grant income",
+    "type": "CURRENT_LIABILITY"
+   },
+   {
+    "code": "3000",
+    "name": "Share capital",
+    "type": "EQUITY"
+   },
+   {
+    "code": "3100",
+    "name": "Retained earnings / (accumulated losses)",
+    "type": "EQUITY",
+    "systemKey": "RETAINED_EARNINGS"
+   },
+   {
+    "code": "3900",
+    "name": "Historical adjustment",
+    "type": "EQUITY",
+    "systemKey": "HISTORICAL_ADJUSTMENT"
+   },
+   {
+    "code": "4000",
+    "name": "Sales – distribution agreements",
+    "type": "REVENUE"
+   },
+   {
+    "code": "4010",
+    "name": "Sales – direct purchases",
+    "type": "REVENUE"
+   },
+   {
+    "code": "4020",
+    "name": "Services – prototyping and consulting",
+    "type": "REVENUE"
+   },
+   {
+    "code": "4100",
+    "name": "Grant income",
+    "type": "OTHER_INCOME"
+   },
+   {
+    "code": "4200",
+    "name": "Other income",
+    "type": "OTHER_INCOME"
+   },
+   {
+    "code": "4300",
+    "name": "Interest income",
+    "type": "OTHER_INCOME"
+   },
+   {
+    "code": "5000",
+    "name": "Cost of goods sold",
+    "type": "DIRECT_COSTS"
+   },
+   {
+    "code": "5100",
+    "name": "Logistics",
+    "type": "DIRECT_COSTS"
+   },
+   {
+    "code": "6000",
+    "name": "Salaries",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6010",
+    "name": "CPF contributions",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6020",
+    "name": "Directors' remuneration",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6030",
+    "name": "Employee insurance",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6100",
+    "name": "Research fees",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6200",
+    "name": "Rent",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6210",
+    "name": "Utilities",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6300",
+    "name": "Accounting and audit",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6310",
+    "name": "Legal fees",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6320",
+    "name": "Compliance and regulatory",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6330",
+    "name": "Product insurance",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6400",
+    "name": "Marketing",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6410",
+    "name": "Business development",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6420",
+    "name": "Travel",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6430",
+    "name": "Transportation",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6440",
+    "name": "Entertainment",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6500",
+    "name": "Bank fees",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6510",
+    "name": "Software",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6520",
+    "name": "Office supplies",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6530",
+    "name": "Food and beverages",
+    "type": "EXPENSE"
+   },
+   {
+    "code": "6600",
+    "name": "Depreciation",
+    "type": "DEPRECIATION"
+   },
+   {
+    "code": "7000",
+    "name": "Realised currency gains / (losses)",
+    "type": "OTHER_INCOME",
+    "systemKey": "REALISED_FX"
+   },
+   {
+    "code": "7010",
+    "name": "Unrealised currency gains / (losses)",
+    "type": "OTHER_INCOME",
+    "systemKey": "UNREALISED_FX"
+   },
+   {
+    "code": "7900",
+    "name": "Rounding",
+    "type": "EXPENSE",
+    "systemKey": "ROUNDING"
+   },
+   {
+    "code": "7990",
+    "name": "Suspense",
+    "type": "CURRENT_LIABILITY",
+    "systemKey": "SUSPENSE"
+   }
+  ],
+  "openingMapping": {},
+  "customViews": [
+   {
+    "id": "v-investor",
+    "name": "Investor summary",
+    "metricIds": [
+     "revenue",
+     "grants",
+     "gross-margin",
+     "ebitda",
+     "profit",
+     "cash",
+     "burn"
+    ],
+    "perMonth": false,
+    "showMonths": false,
+    "showProjection": true
+   },
+   {
+    "id": "v-cash",
+    "name": "Cash",
+    "metricIds": [
+     "cash",
+     "burn",
+     "operating-cash-flow",
+     "fcf"
+    ],
+    "perMonth": false,
+    "showMonths": false,
+    "showProjection": true
+   }
+  ],
+  "datasets": [],
+  "bills": [],
+  "layouts": []
  },
- "box": {
-  "v": 1,
-  "pub": "BDaB/1KsTlvq79koideAx3uDOMEPL631lAlsPIc8xu4oiukWgB7jGrF2EpXrxo++g22jfuoOsWqmnL/jeK6qcjs=",
-  "iv": "LEVgwJ34tmlH6K1H",
-  "data": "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"
- }
+ "journals": [],
+ "log": [
+  {
+   "at": "2026-12-31T08:10:51.136Z",
+   "kind": "import",
+   "summary": "Added the financial statements of 2023, 2024 (first reported and restated) and 2025"
+  }
+ ]
 }

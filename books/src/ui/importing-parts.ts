@@ -18,5 +18,7 @@ export function forgetReaders(): void { /* nothing is connected */ }
 export function tidyUp(): void {
   try {
     for (const k of ['books.openrouter', 'books.openrouter.pending', 'books.reader', 'books.claude']) localStorage.removeItem(k);
+    // The private link of 0.18.0, kept by the browser.
+    indexedDB.deleteDatabase('financials-door');
   } catch { /* storage is off, so there is nothing to remove */ }
 }

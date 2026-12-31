@@ -2,7 +2,7 @@
   "name": "books",
   "version": "0.1.0",
   "private": true,
-  "description": "Accounting and investor reporting for one company. The figures published with the site are locked, and opened by a private link.",
+  "description": "Accounting and investor reporting for one company, on a public site.",
   "type": "module",
   "scripts": {
     "dev": "vite",

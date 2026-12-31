@@ -59,7 +59,7 @@ const toneOf = (path: string): Tone => NAV.find((e) => (isGroup(e) ? e.items.som
 
 export const longDay = (iso: string) => new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'long', year: 'numeric' });
 /** The label at the top for published figures: how fresh they are. */
-const publishedBadge = (iso: string) => h('span', { class: 'local-badge', title: 'These figures are private and for reading only.' }, `Updated ${new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}`);
+const publishedBadge = (iso: string) => h('span', { class: 'local-badge', title: 'These figures are for reading only.' }, `Updated ${new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}`);
 
 interface Shell {
   nav: HTMLElement;
@@ -193,7 +193,7 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
     band);
 
   const main = h('main');
-  const footer = h('footer', { class: 'footer' }, app.published ? `Figures updated on ${longDay(app.published)}. They are private: only people with the link can open them.` : words.footer);
+  const footer = h('footer', { class: 'footer' }, app.published ? `Figures updated on ${longDay(app.published)}.` : words.footer);
   root.replaceChildren(masthead, h('div', { class: 'layout' }, nav, main), footer);
 
   /** Puts the highlight on the current page, and tells sticky bars how much room the menu takes at the top. */

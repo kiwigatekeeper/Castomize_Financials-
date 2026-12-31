@@ -1,7 +1,5 @@
 import { setNegativeStyle } from '../../reporting/format';
 import { addLog, exportBackup, exportOwnFigures, hasOwnFigures, isBackup, loadLog, restoreBackup, wipeEverything, type Backup } from '../../store/db';
-import { privateLink } from '../../store/lock';
-import { forgetDevice, linkInUse } from '../../store/published';
 import { app, boot, persist } from '../app';
 import { card, page } from '../components';
 import { h, toast } from '../dom';
@@ -25,9 +23,8 @@ function documentsCard(): HTMLElement | null {
       h('div', { class: 'actions' }, h('a', { class: 'button small', href: `#/imports/${encodeURIComponent(d.id)}` }, 'Open'))))));
 }
 
-/** With published figures: what they are, where they come from, and this device. */
+/** With published figures: what they are and where they come from. */
 async function publishedScreen(): Promise<HTMLElement> {
-  const link = linkInUse();
   const log = await loadLog();
   return page('Data & settings', null,
     card('About these figures',
@@ -35,19 +32,8 @@ async function publishedScreen(): Promise<HTMLElement> {
       h('div', { class: 'actions' },
         h('a', { class: 'button primary', href: '#/report' }, 'Export PDF'),
         h('button', { class: 'button', onclick: async () => saveBackup(await exportBackup()) }, 'Download backup'))),
-    link ? card('Share',
-      h('p', null, 'Whoever has the private link sees every figure here. Send it only to people who should.'),
-      h('div', { class: 'actions' }, h('button', {
-        class: 'button',
-        onclick: async () => {
-          try { await navigator.clipboard.writeText(privateLink(location.href, link)); toast('Private link copied'); } catch { toast('Could not copy the link here. Use the one you were given.', 'error'); }
-        },
-      }, 'Copy the private link'))) : null,
     documentsCard(),
     log.length ? card('Updates', h('ol', { class: 'history' }, log.slice(0, 60).map((e) => h('li', null, h('time', null, longDay(e.at)), h('span', null, e.summary))))) : null,
-    card('This device',
-      h('p', null, 'This device remembers the private link. Forget it before someone else uses this device.'),
-      h('div', { class: 'actions' }, h('button', { class: 'button', onclick: async () => { await forgetDevice(); location.hash = '#/home'; location.reload(); } }, 'Forget the link'))),
     await hasOwnFigures() ? card('Older figures in this browser',
       h('p', null, 'This browser still holds figures saved here before the published ones. They are not shown any more, and nothing in them was changed.'),
       h('div', { class: 'actions' }, h('button', { class: 'button', onclick: async () => saveBackup(await exportOwnFigures(), 'financials-older-figures') }, 'Download them'))) : null);

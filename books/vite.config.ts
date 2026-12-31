@@ -5,7 +5,7 @@ import { claudeVariant, pdfFiles } from './claude-build';
 /**
  * Privacy guard for the published site.
  * connect-src allows one address only: the site itself, to load figures.json,
- * the locked figures. The page cannot send or fetch anything anywhere else.
+ * the published figures. The page cannot send or fetch anything anywhere else.
  * Only added to the production build, because the dev server needs a websocket.
  */
 function privacyGuard(): Plugin {
