@@ -1,5 +1,6 @@
 import './ui/styles.css';
-import { CannotLoad, findPublished, openRemembered } from './store/published';
+import { keyFrom } from './store/lock';
+import { CannotLoad, findPublished, openRemembered, openWithLink, WrongLink } from './store/published';
 import { app, boot, readOnly } from './ui/app';
 import { destroyCharts, lockEdits, resizeCharts } from './ui/components';
 import { h, toast } from './ui/dom';
@@ -17,7 +18,7 @@ import { reportScreen } from './ui/screens/report';
 import { metricScreen } from './ui/screens/metric';
 import { customScreen } from './ui/screens/custom';
 import { canImport, importsScreen, tidyUp } from './ui/importing-parts';
-import { askPassword } from './ui/lock-screen';
+import { askLink } from './ui/lock-screen';
 import { billsScreen } from './ui/screens/bills';
 import { MENU_ORDER, mountShell } from './ui/shell';
 import { statementsScreen } from './ui/screens/statements';
@@ -135,18 +136,27 @@ document.addEventListener('focusin', (e) => {
 // Charts are redrawn at the paper's size before printing.
 window.addEventListener('beforeprint', resizeCharts);
 
-window.addEventListener('hashchange', () => void render());
+window.addEventListener('hashchange', () => {
+  // The private link opened in a tab that already shows the site: start again with it.
+  if (/^#open=/i.test(location.hash)) location.reload(); else void render();
+});
 window.addEventListener('beforeunload', (e) => {
   if (app.dirty) { e.preventDefault(); e.returnValue = ''; }
 });
 
-/** Figures published with the site come first, once the password is given. Without any, the page shows this browser's own. */
+/** Figures published with the site come first, opened by the private link. Without any, the page shows this browser's own. */
 async function openFigures(fonts: Promise<unknown>): Promise<void> {
+  // The key leaves the address at once, so it is not in a screenshot or read over a shoulder.
+  const link = /^#open=/i.test(location.hash) ? keyFrom(location.hash) : null;
+  if (/^#open=/i.test(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}#/home`);
   const published = await findPublished();
   if (!published) return;
-  const remembered = await openRemembered(published);
-  if (!remembered) await fonts;
-  readOnly(remembered ?? await askPassword(root, published));
+  let figures = null;
+  let wrong = false;
+  if (link) try { figures = await openWithLink(published, link); } catch (e) { if (!(e instanceof WrongLink)) throw e; wrong = true; }
+  figures ??= await openRemembered(published);
+  if (!figures) await fonts;
+  readOnly(figures ?? await askLink(root, published, wrong));
 }
 
 const unsavedPack = () => (app.dirty && app.state?.pack ? JSON.stringify(app.state.pack) : undefined);

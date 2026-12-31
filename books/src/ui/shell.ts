@@ -193,7 +193,7 @@ export function mountShell(root: HTMLElement, onToggleEdit: (button: HTMLElement
     band);
 
   const main = h('main');
-  const footer = h('footer', { class: 'footer' }, app.published ? `Figures updated on ${longDay(app.published)}. They are private: only people with the password can open them.` : words.footer);
+  const footer = h('footer', { class: 'footer' }, app.published ? `Figures updated on ${longDay(app.published)}. They are private: only people with the link can open them.` : words.footer);
   root.replaceChildren(masthead, h('div', { class: 'layout' }, nav, main), footer);
 
   /** Puts the highlight on the current page, and tells sticky bars how much room the menu takes at the top. */

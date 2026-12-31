@@ -7,8 +7,8 @@ export const words = {
   badgeTitle: 'These figures are stored only in this browser.',
   footer: 'Financials keeps your figures in this browser only. Download a backup in Financials, Data & settings.',
   welcomeTitle: 'No figures here yet',
-  welcome: 'They appear once they are published with the site. If you prepare them, start by creating the password that protects them.',
-  welcomeAction: { label: 'Create the password', href: '#/data' },
+  welcome: 'They appear once they are published with the site.',
+  welcomeAction: undefined as { label: string; href: string } | undefined,
   /** Said by a section with nothing in it. */
   empty: 'This section fills in when a document with these figures is added.',
   emptyAction: undefined as { label: string; href: string } | undefined,

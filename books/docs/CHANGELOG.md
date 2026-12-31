@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0 · a private link instead of a password
+
+- **Nothing to create, nothing to type.** The figures open with a private link; the device remembers it, so the plain address then works too. *Data & settings* has *Copy the private link* and *Forget the link*.
+- Someone who comes without the link sees a page that says so, where it can be pasted.
+- The figures in `figures.json` stay encrypted, in the same way as in 0.17.0.
+
 ## 0.17.0 · figures published with the site, behind a password
 
 - **"Import a file" is gone from the site.** Documents are given to Claude in a chat; Claude prepares the figures and publishes them. The free AI, the API key and the PDF reader (`pdf/`) went with it, and an old key left in the browser is removed.

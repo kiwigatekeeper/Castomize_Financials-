@@ -1,10 +1,10 @@
 import { openDB, type IDBPDatabase } from 'idb';
-import { isFiguresFile, openLock, unseal, WrongPassword, type Box, type Lock } from './lock';
+import { isFiguresFile, openLock, unseal, WrongLink, type Box, type Lock } from './lock';
 import { isBackup, type Backup } from './state';
 
 /**
  * The figures published with the site: figures.json, next to the page. It is
- * locked (see lock.ts). With the password they open here, for reading only; they
+ * locked (see lock.ts). With the private link they open here, for reading only; they
  * are kept in memory and never mixed with figures saved in this browser.
  */
 
@@ -35,24 +35,33 @@ async function read(p: Published, key: CryptoKey): Promise<Backup> {
   return figures;
 }
 
-// ---------- "Stay signed in on this device" ----------
+// ---------- remembering the link on this device ----------
 
-// The browser keeps the opened key as an object that can be used but not read out. The password itself is never kept.
+// So the plain address of the site opens too, once the private link was used.
+interface Kept { pub: string; key: CryptoKey; link: string }
 const door = (): Promise<IDBPDatabase> => openDB('financials-door', 1, { upgrade(d) { d.createObjectStore('keys'); } });
+let openedWith: string | null = null;
 
-export async function openWithPassword(p: Published, password: string, stay: boolean): Promise<Backup> {
-  const key = await openLock(p.lock, password);
+/** The key of the link in use, to share it again. */
+export const linkInUse = () => openedWith;
+
+export async function openWithLink(p: Published, link: string): Promise<Backup> {
+  const key = await openLock(p.lock, link);
   const figures = await read(p, key);
-  // A private window may refuse to keep it: the password is then asked again next time.
-  if (stay) try { await (await door()).put('keys', { pub: p.lock.pub, key }, 'published'); } catch { /* not kept */ }
+  openedWith = link;
+  // A private window may refuse to keep it: the link is then needed again next time.
+  try { await (await door()).put('keys', { pub: p.lock.pub, key, link } satisfies Kept, 'published'); } catch { /* not kept */ }
   return figures;
 }
 
 export async function openRemembered(p: Published): Promise<Backup | null> {
   try {
-    const kept = await (await door()).get('keys', 'published') as { pub: string; key: CryptoKey } | undefined;
-    // After a change of password the old key no longer fits.
-    return kept && kept.pub === p.lock.pub ? await read(p, kept.key) : null;
+    const kept = await (await door()).get('keys', 'published') as Kept | undefined;
+    // After a change of link the old key no longer fits.
+    if (!kept || kept.pub !== p.lock.pub) return null;
+    const figures = await read(p, kept.key);
+    openedWith = kept.link;
+    return figures;
   } catch {
     return null;
   }
@@ -62,4 +71,4 @@ export async function forgetDevice(): Promise<void> {
   try { await (await door()).clear('keys'); } catch { /* nothing was kept */ }
 }
 
-export { WrongPassword };
+export { WrongLink };

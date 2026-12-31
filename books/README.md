@@ -1,18 +1,18 @@
 # 📒 Financials
 
-**Your company's financials and investor numbers, on a website that only people with the password can read.**
+**Your company's financials and investor numbers, on a website that only people with the private link can read.**
 
-Documents (financial statements, bank statements, investor decks, workbooks) are given to Claude in a chat. Claude reads them, shows the figures for approval, and publishes them here, locked. Colleagues and investors open the site, type the password, and read, search and export. Every total is added up again by the app, which says where the numbers disagree.
+Documents (financial statements, bank statements, investor decks, workbooks) are given to Claude in a chat. Claude reads them, shows the figures for approval, and publishes them here, locked. Colleagues and investors open the private link, and read, search and export. Every total is added up again by the app, which says where the numbers disagree.
 
 ---
 
 ## 🔒 How the figures are protected
 
-1. **The repository and the site are public, the figures are not readable.** They are published in one file, `figures.json`, encrypted (AES-256). Without the password it is noise.
-2. **The password is made in your browser** (*Data & settings → Create the password*) and never leaves it. What you hand over is a *setup code*: it can lock figures, not open them.
+1. **The repository and the site are public, the figures are not readable.** They are published in one file, `figures.json`, encrypted (AES-256). Without the private link it is noise.
+2. **The private link opens them.** The key is the part after `#`, which browsers never send to the server. The first time, the device remembers it; after that the plain address works too.
 3. **The page talks to nobody.** Its security policy blocks every request except to the site itself. Spreadsheets, PDFs and backups are ignored by Git.
 
-> Everyone with the password sees everything on the site. To take access away, make a new password (`#/data/new-password`) and publish again. The history of a public repository keeps older locked files, so someone who kept an old password could still open the figures of that time.
+> Everyone with the link sees everything on the site. To take access away, publish again with a new link (`--new-link`). The history of a public repository keeps older locked files, so someone who kept an old link could still open the figures of that time.
 
 ---
 
@@ -36,7 +36,8 @@ npm run build:claude  # creates dist-claude/, the copy that runs inside Claude (
 The site is `index.html` with `figures.json` next to it. To publish figures from a backup file:
 
 ```bash
-node tools/lock-figures.ts financials-backup.json ../figures.json setup-code.txt   # the setup code only the first time
+node tools/lock-figures.ts financials-backup.json ../figures.json                                  # the link stays the same
+node tools/lock-figures.ts financials-backup.json ../figures.json --new-link link.txt SITE-ADDRESS  # first time, or a new link
 ```
 
 ---
@@ -83,7 +84,7 @@ GitHub Pages is free only for **public** repositories. Publishing is safe becaus
 | **Bills & receipts** | What you bought, what is still to pay, the bank payment behind each document, and the payments with no document. |
 | **Ledger** | Double-entry books: opening balances from the last balance sheet, journals, trial balance. |
 | **Health** | Every check the app can run on its own: ✓ passed, i note, ! to check, ✕ problem. |
-| **Data & settings** | The documents behind the figures, the updates, a backup, and signing out of this device. Before the first publication: the password, restore and settings. |
+| **Data & settings** | The documents behind the figures, the updates, a backup, and forgetting the link on this device. Before the first publication: restore and settings. |
 
 Published figures are for reading only. Before anything is published, the site shows what this browser has saved, and that can still be edited.
 
